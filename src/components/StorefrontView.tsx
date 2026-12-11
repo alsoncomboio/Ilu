@@ -89,6 +89,7 @@ import {
 } from '../utils/academyLogic';
 import {
   HERO_IMAGE_URL,
+  RDA_CAPOEIRA_LOGO_URL,
   ILU_HERO_CAROUSEL_SLIDES,
   INITIAL_SITE_CONTENT,
   TUITION_PACKAGES,
@@ -3086,6 +3087,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-6 space-y-5">
+                    <div className="aspect-[16/9] rounded-lg overflow-hidden border border-stone-200 bg-stone-900">
+                      <img
+                        src={spaceRentalProduct.imageUrl}
+                        alt="Espaço Oficial Ilu Academy — Sala de Estúdio para Arrendamento"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                     <div className="space-y-2">
                       <h4 className="text-base font-display font-bold text-stone-900">
                         Configurar Reserva de Arrendamento / Hora
@@ -3957,10 +3965,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             onSubmit={handleConfirmCustomUniform}
             className="bg-white border border-amber-400 rounded-xl p-5 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-              <h3 className="text-sm font-display font-bold text-stone-900">
-                Personalizar Artigo: {customizingProduct.name}
-              </h3>
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3 gap-3">
+              <div className="flex items-center gap-3">
+                {customizingProduct.articleSpecialty === 'capoeira' && (
+                  <img
+                    src={RDA_CAPOEIRA_LOGO_URL}
+                    alt="Emblema Oficial Rabo de Arraia Capoeira"
+                    className="w-10 h-10 object-contain shrink-0"
+                  />
+                )}
+                <div>
+                  <h3 className="text-sm font-display font-bold text-stone-900">
+                    Personalizar Artigo: {customizingProduct.name}
+                  </h3>
+                  {customizingProduct.articleSpecialty === 'capoeira' && (
+                    <p className="text-[11px] text-amber-800 font-medium">
+                      Inclui emblema oficial Rabo de Arraia Capoeira (Mestre Balu)
+                    </p>
+                  )}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setCustomizingProduct(null)}
@@ -4068,7 +4092,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 className="bg-white border border-stone-200 rounded-xl overflow-hidden flex flex-col justify-between hover:border-stone-300 transition-colors"
               >
                 <div>
-                  <div className="aspect-[16/9] bg-stone-100 relative overflow-hidden border-b border-stone-100">
+                  <div className={`aspect-[16/9] relative overflow-hidden border-b border-stone-100 ${currentArticleImageUrl.includes('logo_rda_transparent') ? 'bg-white' : 'bg-stone-100'}`}>
                     {!failedImages[imageFailureKey] ? (
                       <img
                         src={currentArticleImageUrl}
@@ -4084,7 +4108,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             [imageFailureKey]: true,
                           }))
                         }
-                        className="w-full h-full object-cover"
+                        className={
+                          currentArticleImageUrl.includes('logo_rda_transparent')
+                            ? 'w-full h-full object-contain p-3'
+                            : 'w-full h-full object-cover'
+                        }
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-stone-100 text-stone-400 text-xs">
@@ -4159,7 +4187,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <img
                               src={imgUrl}
                               alt={`${article.name} miniatura ${idx + 1}`}
-                              className="w-full h-full object-cover"
+                              className={
+                                imgUrl.includes('logo_rda_transparent')
+                                  ? 'w-full h-full object-contain p-0.5 bg-white'
+                                  : 'w-full h-full object-cover'
+                              }
                             />
                           </button>
                         );
@@ -4772,7 +4804,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             src={inst.logoOrImageUrl}
                             alt={inst.name}
                             referrerPolicy="no-referrer"
-                            className="w-12 h-12 rounded-xl object-cover border border-stone-200 shrink-0"
+                            className={`w-12 h-12 rounded-xl border border-stone-200 shrink-0 ${
+                              inst.logoOrImageUrl.includes('logo_rda_transparent')
+                                ? 'object-contain p-1 bg-white'
+                                : 'object-cover'
+                            }`}
                           />
                         ) : null}
                         <div>

@@ -288,7 +288,9 @@ export default function App() {
                 isSupersededSeedVideo ||
                 item.imageUrl.includes('product_sapatilhas_treino') ||
                 item.imageUrl.includes('product_berimbau_pandeiro') ||
-                item.imageUrl.includes('hero_capoeira_danca')
+                item.imageUrl.includes('hero_capoeira_danca') ||
+                item.imageUrl.includes('/assets/posters/') ||
+                item.imageUrl.includes('/src/assets/images/aula_')
               ) {
                 refreshed.imageUrl = seedMatch.imageUrl;
               }
@@ -305,6 +307,29 @@ export default function App() {
               }
               return refreshed;
             }
+            if (
+              seedMatch &&
+              item.category === 'servicos' &&
+              (item.imageUrl.includes('hero_capoeira_danca') ||
+                item.imageUrl.includes('product_sapatilhas_treino'))
+            ) {
+              return {
+                ...item,
+                imageUrl: seedMatch.imageUrl,
+              };
+            }
+            if (
+              seedMatch &&
+              item.category === 'uniformes' &&
+              item.imageUrl.includes('product_abada_uniforme')
+            ) {
+              return {
+                ...item,
+                imageUrl: seedMatch.imageUrl,
+                imageUrls: seedMatch.imageUrls,
+                description: seedMatch.description,
+              };
+            }
             return item;
           });
         }
@@ -320,13 +345,28 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved) as IluCarouselSlide[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((slide) =>
-            slide.kicker ===
-              'Centralidade do Kilamba · CC Hokavango (Bloco S, Loja 4)' ||
-            slide.kicker === 'Centralidade do Kilamba · CC Hokavango'
-              ? { ...slide, kicker: 'Ilu Academy · Corpo & Mente' }
-              : slide
+          const defaultSlideById = new Map(
+            ILU_HERO_CAROUSEL_SLIDES.map((s) => [s.id, s])
           );
+          return parsed.map((slide) => {
+            const nextSlide =
+              slide.kicker ===
+                'Centralidade do Kilamba · CC Hokavango (Bloco S, Loja 4)' ||
+              slide.kicker === 'Centralidade do Kilamba · CC Hokavango'
+                ? { ...slide, kicker: 'Ilu Academy · Corpo & Mente' }
+                : slide;
+            const defaultMatch = defaultSlideById.get(nextSlide.id);
+            if (
+              defaultMatch &&
+              (nextSlide.imageUrl.includes('product_abada_uniforme') ||
+                nextSlide.imageUrl.includes('hero_capoeira_danca') ||
+                nextSlide.imageUrl.includes('product_sapatilhas_treino') ||
+                nextSlide.imageUrl.includes('product_berimbau_pandeiro'))
+            ) {
+              return { ...nextSlide, imageUrl: defaultMatch.imageUrl };
+            }
+            return nextSlide;
+          });
         }
       }
     } catch {
@@ -339,7 +379,21 @@ export default function App() {
       const saved = window.localStorage.getItem('ilu_campaigns_v1');
       if (saved) {
         const parsed = JSON.parse(saved) as PromotionCampaignOption[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedCampById = new Map(PROMOTION_CAMPAIGNS.map((c) => [c.id, c]));
+          return parsed.map((camp) => {
+            const seedCamp = seedCampById.get(camp.id);
+            if (
+              seedCamp &&
+              camp.imageUrl &&
+              (camp.imageUrl.includes('hero_capoeira_danca') ||
+                camp.imageUrl.includes('product_abada_uniforme'))
+            ) {
+              return { ...camp, imageUrl: seedCamp.imageUrl };
+            }
+            return camp;
+          });
+        }
       }
     } catch {
       // Ignore storage read errors

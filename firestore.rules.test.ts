@@ -1869,13 +1869,20 @@ test('Class Plan Excerpt Videos: Zero repeated visuals across all 14 plans, age/
     assert.equal(resolved.kind, 'native');
     assert.equal(resolved.isValid, true);
   }
+  for (const plan of mensalidades) {
+    assert.match(plan.imageUrl, /\/src\/assets\/images\/ilu_studio_/);
+  }
   const highHeels = mensalidades.find((p) => p.id === 'srv_07_high_heels')!;
-  assert.match(highHeels.imageUrl, /aula_high_heels_adulto/);
+  assert.match(highHeels.imageUrl, /ilu_studio_high_heels/);
   assert.equal(highHeels.videoUrl, '/assets/videos/excerto_high_heels.mp4');
   const capKids = mensalidades.find((p) => p.id === 'srv_10_capoeira_kids')!;
-  assert.match(capKids.imageUrl, /aula_capoeira_kids_4a8/);
+  assert.match(capKids.imageUrl, /ilu_studio_capoeira_kids/);
   const capJuv = mensalidades.find((p) => p.id === 'srv_11_capoeira_juvenil')!;
-  assert.match(capJuv.imageUrl, /aula_capoeira_juvenil_9a15/);
+  assert.match(capJuv.imageUrl, /ilu_studio_capoeira_juvenil/);
+  const capAdulto = mensalidades.find((p) => p.id === 'srv_13_capoeira_adulto')!;
+  assert.match(capAdulto.imageUrl, /ilu_studio_capoeira_adulto/);
+  const arrendamento = CATALOG_PRODUCTS.find((p) => p.id === 'srv_18_arrendamento')!;
+  assert.equal(arrendamento.imageUrl, '/assets/aistudio/espaco_ilu_parede_central.jpg');
 
   // 2. YouTube Shorts, standard YouTube, and Vimeo URLs resolve to clean autoplay-muted embed URLs
   const ytShort = resolvePlanVideoMedia('https://www.youtube.com/shorts/dQw4w9WgXcQ');
@@ -1923,7 +1930,22 @@ test('Class Plan Excerpt Videos: Zero repeated visuals across all 14 plans, age/
   assert.equal(flexAsYt.videoExcerptCaption, 'Excerto gravado na turma matinal de terça-feira.');
 });
 
+test('Official Rabo de Arraia Capoeira transparent logo is applied across Capoeira store uniforms (Abada, T-shirts, Kit) and partner institution', () => {
+  const abada = CATALOG_PRODUCTS.find((p) => p.id === 'art_01_abada')!;
+  const tshirts = CATALOG_PRODUCTS.find((p) => p.id === 'art_02_tshirts')!;
+  const kitCapoeira = CATALOG_PRODUCTS.find((p) => p.id === 'art_04_kit_capoeira')!;
 
+  assert.match(abada.imageUrl, /loja_abada_rda/);
+  assert.ok(abada.imageUrls?.includes('/assets/aistudio/logo_rda_transparent.png'));
 
+  assert.match(tshirts.imageUrl, /loja_tshirt_rda/);
+  assert.ok(tshirts.imageUrls?.includes('/assets/aistudio/logo_rda_transparent.png'));
 
+  assert.match(kitCapoeira.imageUrl, /loja_kit_capoeira_rda/);
+  assert.ok(kitCapoeira.imageUrls?.includes('/assets/aistudio/logo_rda_transparent.png'));
 
+  const rdaPartner = INITIAL_PARTNER_INSTITUTIONS.find(
+    (inst) => inst.id === 'inst_parceira_rabo_de_arraia'
+  )!;
+  assert.equal(rdaPartner.logoOrImageUrl, '/assets/aistudio/logo_rda_transparent.png');
+});

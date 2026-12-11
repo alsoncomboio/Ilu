@@ -17,50 +17,64 @@ import {
   type StudentTestimonialRecord,
 } from '../utils/academyLogic';
 
+export const ILU_STUDIO_SPACE_IMAGE_URL =
+  '/assets/aistudio/espaco_ilu_parede_central.jpg';
 export const HERO_IMAGE_URL =
-  '/src/assets/images/hero_capoeira_danca_1794918064144.jpg';
-export const UNIFORM_IMAGE_URL =
-  '/src/assets/images/product_abada_uniforme_1794918067314.jpg';
+  '/src/assets/images/ilu_studio_capoeira_adulto_1797031170936.jpg';
+export const RDA_CAPOEIRA_LOGO_URL =
+  '/assets/aistudio/logo_rda_transparent.png';
+export const LOJA_ABADA_RDA_IMAGE_URL =
+  '/src/assets/images/loja_abada_rda_1797030799938.jpg';
+export const LOJA_TSHIRT_RDA_IMAGE_URL =
+  '/src/assets/images/loja_tshirt_rda_1797030799429.jpg';
+export const LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL =
+  '/src/assets/images/loja_kit_capoeira_rda_1797030801369.jpg';
+export const UNIFORM_IMAGE_URL = LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL;
 export const INSTRUMENTS_IMAGE_URL =
   '/src/assets/images/product_berimbau_pandeiro_1794918069096.jpg';
 export const DANCE_GEAR_IMAGE_URL =
   '/src/assets/images/product_sapatilhas_treino_1794918069837.jpg';
 
-// 14 Imagens Únicas Enquadradas por Categoria (Infantil, Juvenil, Adulto) e Modalidade
+// 14 Imagens Únicas Inseridas no Espaço Real da Ilu Academy por Categoria (Infantil, Juvenil, Adulto)
 export const AULA_BABY_BALLET_IMAGE_URL =
-  '/src/assets/images/aula_baby_ballet_3a5_1797029440033.jpg';
+  '/src/assets/images/ilu_studio_baby_ballet_1797031131433.jpg';
 export const AULA_BALLET_INFANTIL_IMAGE_URL =
-  '/src/assets/images/aula_ballet_infantil_1797028715122.jpg';
+  '/src/assets/images/ilu_studio_ballet_infantil_1797031133516.jpg';
 export const AULA_CAPOEIRA_KIDS_IMAGE_URL =
-  '/src/assets/images/aula_capoeira_kids_4a8_1797029442680.jpg';
+  '/src/assets/images/ilu_studio_capoeira_kids_1797031133666.jpg';
 export const AULA_KPOP_TEENS_IMAGE_URL =
-  '/src/assets/images/aula_hiphop_kpop_teens_1797028715140.jpg';
+  '/src/assets/images/ilu_studio_kpop_teens_1797031137197.jpg';
 export const AULA_HIPHOP_TEENS_IMAGE_URL =
-  '/src/assets/images/aula_hiphop_street_juvenil_1797029443379.jpg';
+  '/src/assets/images/ilu_studio_hiphop_teens_1797031137821.jpg';
 export const AULA_CAPOEIRA_JUVENIL_IMAGE_URL =
-  '/src/assets/images/aula_capoeira_juvenil_9a15_1797029445342.jpg';
+  '/src/assets/images/ilu_studio_capoeira_juvenil_1797031138286.jpg';
 export const AULA_FLEXIBILIDADE_IMAGE_URL =
-  '/src/assets/images/aula_flexibilidade_contemporanea_1797028716403.jpg';
+  '/src/assets/images/ilu_studio_flexibilidade_1797031164070.jpg';
 export const AULA_CONTEMPORANEA_IMAGE_URL =
-  '/assets/posters/aula_contemporanea_noite.jpg';
+  '/src/assets/images/ilu_studio_contemporanea_1797031166878.jpg';
 export const AULA_HIGH_HEELS_IMAGE_URL =
-  '/src/assets/images/aula_high_heels_adulto_1797029446618.jpg';
+  '/src/assets/images/ilu_studio_high_heels_1797031138430.jpg';
 export const AULA_CONDICIONAMENTO_IMAGE_URL =
-  '/src/assets/images/aula_condicionamento_fisico_1797029444674.jpg';
+  '/src/assets/images/ilu_studio_condicionamento_1797031166875.jpg';
 export const AULA_CAPOEIRA_MATINAL_IMAGE_URL =
-  '/assets/posters/aula_capoeira_matinal.jpg';
+  '/src/assets/images/ilu_studio_capoeira_matinal_1797031167461.jpg';
 export const AULA_KUDURO_IMAGE_URL =
-  '/src/assets/images/aula_kuduro_afrohouse_1797028716569.jpg';
+  '/src/assets/images/ilu_studio_kuduro_afrohouse_1797031169621.jpg';
 export const AULA_CAPOEIRA_ADULTO_IMAGE_URL =
-  '/src/assets/images/aula_capoeira_roda_1797028714870.jpg';
+  '/src/assets/images/ilu_studio_capoeira_adulto_1797031170936.jpg';
 export const AULA_KIZOMBA_IMAGE_URL =
-  '/src/assets/images/aula_kizomba_heels_1797028717685.jpg';
+  '/src/assets/images/ilu_studio_kizomba_1797031173180.jpg';
 
 export const SITE_MEDIA_GALLERY_PRESETS: {
   id: string;
   label: string;
   imageUrl: string;
 }[] = [
+  {
+    id: 'img_espaco_ilu_sala_oficial',
+    label: 'Espaço Oficial: Sala Ilu Academy (Parede Central)',
+    imageUrl: ILU_STUDIO_SPACE_IMAGE_URL,
+  },
   {
     id: 'img_aula_baby_ballet',
     label: 'Infantil: Baby Ballet (3–5 anos)',
@@ -138,8 +152,23 @@ export const SITE_MEDIA_GALLERY_PRESETS: {
   },
   {
     id: 'img_abada_uniforme',
-    label: 'Boutique: Uniforme Oficial & Abadá',
-    imageUrl: UNIFORM_IMAGE_URL,
+    label: 'Boutique: Abadá Oficial Rabo de Arraia',
+    imageUrl: LOJA_ABADA_RDA_IMAGE_URL,
+  },
+  {
+    id: 'img_tshirt_capoeira_rda',
+    label: 'Boutique: T-shirt Oficial Rabo de Arraia',
+    imageUrl: LOJA_TSHIRT_RDA_IMAGE_URL,
+  },
+  {
+    id: 'img_kit_capoeira_rda',
+    label: 'Boutique: Kit Completo Capoeira Rabo de Arraia',
+    imageUrl: LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL,
+  },
+  {
+    id: 'img_logo_rda_capoeira',
+    label: 'Emblema Oficial: Rabo de Arraia Capoeira (Sem Fundo)',
+    imageUrl: RDA_CAPOEIRA_LOGO_URL,
   },
   {
     id: 'img_berimbau_pandeiro',
@@ -398,7 +427,7 @@ export const ILU_HERO_CAROUSEL_SLIDES: IluCarouselSlide[] = [
     headline: 'Vitalidade, Equilíbrio e Bem-Estar para Corpo e Mente.',
     message:
       'A Ilu Academy é o seu destino de vitalidade, equilíbrio e bem-estar na Centralidade do Kilamba, no Centro Comercial Hokavango (Bloco S, Loja 4). Mais do que uma academia, somos uma comunidade dedicada a um estilo de vida activo e inspirador, onde a elegância da dança e a energia ancestral da capoeira se fundem para transformar o seu corpo e mente. Encontre a sua melhor versão por via de Baby Ballet, Ballet Infantil, Dança Contemporânea, High Heels Dance, Street Dance, K-Pop, treinos de flexibilidade e Capoeira.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: ILU_STUDIO_SPACE_IMAGE_URL,
     primaryCtaLabel: 'Explorar Planos de Aulas',
     primaryCtaTarget: '#planos-aulas',
   },
@@ -410,7 +439,7 @@ export const ILU_HERO_CAROUSEL_SLIDES: IluCarouselSlide[] = [
     headline: 'Crescimento Saudável, Postura e Energia em Todas as Idades.',
     message:
       'Turmas exclusivas limitadas a 10 alunos para acompanhamento próximo de cada praticante. Do Baby Ballet (3 aos 5 anos), Ballet Infantil e Capoeira Kids às turmas Juvenis de K-Pop, Street Dance (Hip-Hop) e programas de longevidade para Adultos.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: AULA_BABY_BALLET_IMAGE_URL,
     primaryCtaLabel: 'Ver Planos por Idade',
     primaryCtaTarget: '#planos-aulas',
   },
@@ -423,7 +452,7 @@ export const ILU_HERO_CAROUSEL_SLIDES: IluCarouselSlide[] = [
     headline: 'Combine Modalidades e Transforme a Sua Rotina Semanal.',
     message:
       'Personalize o seu plano mensal escolhendo 1 modalidade (Pacote Simples), 2 modalidades (Pacote Duplo) ou Livre Trânsito com indicação imediata de horário conforme a lotação das turmas e descontos para Pares (-5%) e Famílias/Tribo (-7,5%).',
-    imageUrl: INSTRUMENTS_IMAGE_URL,
+    imageUrl: AULA_CONTEMPORANEA_IMAGE_URL,
     primaryCtaLabel: 'Selecionar Pacote Mensal',
     primaryCtaTarget: '#pacotes-mensalidade',
   },
@@ -1061,7 +1090,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '31 250 AKZ / hora · Seg a Qua (10:20 – 15:00) e Fins de Semana',
     description:
       'Serviço independente de arrendamento de sala espelhada, piso flutuante e som profissional no Centro Comercial Hokavango (Bloco S, Loja 4) para ensaios, workshops, gravações e bem-estar corporativo.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: ILU_STUDIO_SPACE_IMAGE_URL,
     stockStatus: 'Serviço Independente',
   },
   {
@@ -1144,8 +1173,9 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     unitLabel: 'Unt',
     billingCycle: '20 000 AKZ / Unt',
     description:
-      'Calça Abadá oficial em helanca reforçada de alta resistência para treinos e rodas de Capoeira.',
-    imageUrl: UNIFORM_IMAGE_URL,
+      'Calça Abadá oficial em helanca reforçada com o emblema oficial Rabo de Arraia Capoeira (Mestre Balu) para treinos e rodas.',
+    imageUrl: LOJA_ABADA_RDA_IMAGE_URL,
+    imageUrls: [LOJA_ABADA_RDA_IMAGE_URL, RDA_CAPOEIRA_LOGO_URL],
     stockStatus: 'Personalizável',
     customizable: true,
     sizes: ['4-6 Anos', '8-10 Anos', '12-14 Anos', 'S', 'M', 'L', 'XL'],
@@ -1162,8 +1192,10 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     priceKwanza: 6000,
     unitLabel: 'Unt',
     billingCycle: '6 000 AKZ / Unt',
-    description: 'T-shirt oficial da academia em algodão respirável com emblema estampado.',
-    imageUrl: UNIFORM_IMAGE_URL,
+    description:
+      'T-shirt oficial de Capoeira em algodão respirável com o emblema estampado Rabo de Arraia Capoeira (Mestre Balu).',
+    imageUrl: LOJA_TSHIRT_RDA_IMAGE_URL,
+    imageUrls: [LOJA_TSHIRT_RDA_IMAGE_URL, RDA_CAPOEIRA_LOGO_URL],
     stockStatus: 'Em Stock',
     customizable: true,
     sizes: ['Infantil', 'XS', 'S', 'M', 'L', 'XL'],
@@ -1181,7 +1213,8 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     unitLabel: 'Unt',
     billingCycle: '2 500 AKZ / Unt',
     description: 'Corda oficial de graduação de Capoeira entrançada artesanalmente.',
-    imageUrl: UNIFORM_IMAGE_URL,
+    imageUrl: LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL,
+    imageUrls: [LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL, RDA_CAPOEIRA_LOGO_URL],
     stockStatus: 'Em Stock',
     customizable: true,
     sizes: ['Infantil', 'Adulto Padrão'],
@@ -1205,8 +1238,14 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     unitLabel: 'Unt',
     billingCycle: '25 000 AKZ / Unt (Poupe 3 500 AKZ)',
     description:
-      'Kit completo de uniforme de Capoeira (Abadá + T-shirt + Corda) com opção de bordar apelido do aluno.',
-    imageUrl: UNIFORM_IMAGE_URL,
+      'Kit completo de uniforme oficial Rabo de Arraia Capoeira (Abadá + T-shirt com emblema oficial + Corda) com opção de bordar apelido.',
+    imageUrl: LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL,
+    imageUrls: [
+      LOJA_KIT_CAPOEIRA_RDA_IMAGE_URL,
+      LOJA_ABADA_RDA_IMAGE_URL,
+      LOJA_TSHIRT_RDA_IMAGE_URL,
+      RDA_CAPOEIRA_LOGO_URL,
+    ],
     stockStatus: 'Mais Vendido',
     customizable: true,
     sizes: ['4-6 Anos', '8-10 Anos', '12-14 Anos', 'S', 'M', 'L', 'XL'],
@@ -1279,7 +1318,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     unitLabel: 'Unt',
     billingCycle: '20 000 AKZ / Unt',
     description: 'Toalha desportiva absorvente em algodão felpudo com bordado oficial da academia.',
-    imageUrl: UNIFORM_IMAGE_URL,
+    imageUrl: DANCE_GEAR_IMAGE_URL,
     stockStatus: 'Em Stock',
   },
   {
@@ -1341,7 +1380,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     unitLabel: 'Unt',
     billingCycle: '12 000 AKZ / Unt',
     description: 'Top desportivo de suporte anatómico para Dança Contemporânea, High Heels e Condicionamento.',
-    imageUrl: UNIFORM_IMAGE_URL,
+    imageUrl: DANCE_GEAR_IMAGE_URL,
     stockStatus: 'Em Stock',
     sizes: ['XS', 'S', 'M', 'L'],
   },
@@ -2199,6 +2238,7 @@ export const INITIAL_PARTNER_INSTITUTIONS: PartnerInstitutionRecord[] = [
     nonClientRelationBadge: 'Instituição Parceira Cultural & Pedagógica (Não-Cliente)',
     featured: true,
     sinceLabel: 'Parceria Cultural Ativa',
+    logoOrImageUrl: RDA_CAPOEIRA_LOGO_URL,
   },
   {
     id: 'inst_parceira_nzila_danca',

@@ -56,6 +56,7 @@ import {
   INITIAL_FAQ_ITEMS,
   createFaqItemRecord,
   getProductGalleryImages,
+  hasActivePlanVideo,
   type BackofficeModuleId,
   type ErpSyncPayload,
   type ErpSyncType,
@@ -76,6 +77,7 @@ import {
 } from '../utils/academyLogic';
 import {
   SITE_MEDIA_GALLERY_PRESETS,
+  SITE_VIDEO_PRESETS,
   DEFAULT_ILU_LOGO_DATA_URL,
   TUITION_PACKAGES,
   INITIAL_PARTNER_INSTRUCTORS,
@@ -88,6 +90,7 @@ import {
 } from '../data/seedData';
 import { type OrderRecord } from './StudentAreaView';
 import { ProductMultiImageEditor } from './ProductMultiImageEditor';
+import { PlanVideoMediaEditor } from './PlanVideoMediaEditor';
 import { CampaignSocialShareKit } from './CampaignSocialShareKit';
 
 export interface ErpSyncAuditEntry {
@@ -439,6 +442,17 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
   const [newProdImageUrls, setNewProdImageUrls] = useState<string[]>([
     SITE_MEDIA_GALLERY_PRESETS[0].imageUrl,
   ]);
+  const [newProdMediaType, setNewProdMediaType] = useState<'image' | 'video'>(
+    'video'
+  );
+  const [newProdVideoUrl, setNewProdVideoUrl] = useState<string>(
+    SITE_VIDEO_PRESETS[0].videoUrl
+  );
+  const [newProdVideoDuration, setNewProdVideoDuration] = useState<string>(
+    SITE_VIDEO_PRESETS[0].durationLabel
+  );
+  const [newProdVideoExcerptCaption, setNewProdVideoExcerptCaption] =
+    useState<string>(SITE_VIDEO_PRESETS[0].excerptCaption || '');
 
   // Collaborator Creation Form State
   const [newCollabName, setNewCollabName] = useState('');
@@ -647,6 +661,20 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
         'Prática de saúde, movimento e bem-estar na Ilu Academy.',
       imageUrl: finalImages[0],
       imageUrls: finalImages,
+      mediaType:
+        newProdCategory === 'mensalidades' ? newProdMediaType : 'image',
+      videoUrl:
+        newProdCategory === 'mensalidades' && newProdMediaType === 'video'
+          ? newProdVideoUrl.trim() || undefined
+          : undefined,
+      videoDurationLabel:
+        newProdCategory === 'mensalidades' && newProdMediaType === 'video'
+          ? newProdVideoDuration.trim() || undefined
+          : undefined,
+      videoExcerptCaption:
+        newProdCategory === 'mensalidades' && newProdMediaType === 'video'
+          ? newProdVideoExcerptCaption.trim() || undefined
+          : undefined,
       stockStatus: 'Disponível',
       ageGroup:
         newProdCategory === 'mensalidades' ? newProdAgeGroup : undefined,
@@ -659,6 +687,10 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
     setNewProdName('');
     setNewProdDesc('');
     setNewProdImageUrls([SITE_MEDIA_GALLERY_PRESETS[0].imageUrl]);
+    setNewProdMediaType('video');
+    setNewProdVideoUrl(SITE_VIDEO_PRESETS[0].videoUrl);
+    setNewProdVideoDuration(SITE_VIDEO_PRESETS[0].durationLabel);
+    setNewProdVideoExcerptCaption(SITE_VIDEO_PRESETS[0].excerptCaption || '');
     setIsCreatingProduct(false);
   };
 
@@ -1357,6 +1389,38 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                           />
                         </div>
 
+                        {newProdCategory === 'mensalidades' && (
+                          <PlanVideoMediaEditor
+                            idPrefix="new-prod"
+                            plan={{
+                              id: 'new_prod_preview',
+                              name: newProdName || 'Novo Plano de Aula',
+                              categoryLabel: 'Plano de Aula',
+                              priceKwanza: parseInt(newProdPrice, 10) || 25000,
+                              description: newProdDesc,
+                              imageUrl:
+                                newProdImageUrls[0] ||
+                                SITE_MEDIA_GALLERY_PRESETS[0].imageUrl,
+                              mediaType: newProdMediaType,
+                              videoUrl: newProdVideoUrl,
+                              videoDurationLabel: newProdVideoDuration,
+                              videoExcerptCaption: newProdVideoExcerptCaption,
+                            }}
+                            presets={SITE_VIDEO_PRESETS}
+                            onChangeVideo={(patch) => {
+                              setNewProdMediaType(patch.mediaType);
+                              setNewProdVideoUrl(patch.videoUrl || '');
+                              setNewProdVideoDuration(
+                                patch.videoDurationLabel || ''
+                              );
+                              setNewProdVideoExcerptCaption(
+                                patch.videoExcerptCaption || ''
+                              );
+                            }}
+                            compact
+                          />
+                        )}
+
                         <ProductMultiImageEditor
                           idPrefix="new-prod"
                           productName={newProdName || 'Novo Artigo'}
@@ -1407,11 +1471,15 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                   alt={item.name}
                                   className="w-11 h-11 rounded-lg object-cover border border-stone-300/50 bg-stone-800"
                                 />
-                                {itemGallery.length > 1 && (
+                                {hasActivePlanVideo(item) ? (
+                                  <span className="absolute -bottom-1 -right-1 px-1 py-0 text-[9px] font-mono font-bold bg-stone-900 text-amber-300 border border-amber-400/50 rounded">
+                                    Excerto
+                                  </span>
+                                ) : itemGallery.length > 1 ? (
                                   <span className="absolute -bottom-1 -right-1 px-1 py-0 text-[9px] font-mono font-bold bg-amber-600 text-white rounded">
                                     {itemGallery.length}/5
                                   </span>
-                                )}
+                                ) : null}
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-xs font-bold truncate">
@@ -1432,7 +1500,9 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                     ? 'Categoria: Adulto'
                                     : item.categoryLabel}{' '}
                                   · {formatKwanza(item.priceKwanza)}
-                                  {itemGallery.length > 1
+                                  {hasActivePlanVideo(item)
+                                    ? ' · Excerto de aula'
+                                    : itemGallery.length > 1
                                     ? ` · ${itemGallery.length} fotos`
                                     : ''}
                                 </p>
@@ -1443,7 +1513,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Right Column: Live Content, Image & Schedule Editor */}
+                    {/* Right Column: Live Content, Short Video, Image & Schedule Editor */}
                     {activeCmsProduct && (
                       <div className="lg:col-span-8 border border-stone-200 rounded-xl p-5 space-y-5 bg-white">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
@@ -1452,7 +1522,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                               ID: {activeCmsProduct.id}
                             </span>
                             <h3 className="text-base font-display font-bold text-stone-900 mt-1">
-                              Editar Conteúdo &amp; Imagem: {activeCmsProduct.name}
+                              Editar Conteúdo, Excerto de Aula &amp; Imagem: {activeCmsProduct.name}
                             </h3>
                           </div>
                           <span className="text-xs text-emerald-700 font-semibold inline-flex items-center gap-1">
@@ -1461,7 +1531,26 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                           </span>
                         </div>
 
-                        {/* Multi-Image Live Card Preview + Up to 5 Photos Gallery Editor */}
+                        {/* Short Video Presentation Editor for Class Plans & Services */}
+                        {(activeCmsProduct.category === 'mensalidades' ||
+                          activeCmsProduct.category === 'servicos') && (
+                          <PlanVideoMediaEditor
+                            key={`video-${activeCmsProduct.id}`}
+                            idPrefix="cms-product"
+                            plan={activeCmsProduct}
+                            presets={SITE_VIDEO_PRESETS}
+                            onChangeVideo={(patch) =>
+                              onUpdateProduct(activeCmsProduct.id, {
+                                mediaType: patch.mediaType,
+                                videoUrl: patch.videoUrl,
+                                videoDurationLabel: patch.videoDurationLabel,
+                                videoExcerptCaption: patch.videoExcerptCaption,
+                              })
+                            }
+                          />
+                        )}
+
+                        {/* Multi-Image Live Card Preview + Poster / Up to 5 Photos Gallery Editor */}
                         <ProductMultiImageEditor
                           key={activeCmsProduct.id}
                           idPrefix="cms-product"
@@ -1544,10 +1633,10 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                   Categoria: Criança (3–10 anos)
                                 </option>
                                 <option value="juvenis">
-                                  Categoria: Juvenil (9–17 anos)
+                                  Categoria: Juvenil (9–15 anos)
                                 </option>
                                 <option value="adultos">
-                                  Categoria: Adulto (+15 anos)
+                                  Categoria: Adulto (+16 anos)
                                 </option>
                               </select>
                             </div>

@@ -87,6 +87,10 @@ export interface ProductItem {
   description: string;
   imageUrl: string;
   imageUrls?: string[];
+  mediaType?: 'image' | 'video';
+  videoUrl?: string;
+  videoDurationLabel?: string;
+  videoExcerptCaption?: string;
   stockStatus: string;
   customizable?: boolean;
   sizes?: string[];
@@ -99,6 +103,135 @@ export interface ProductItem {
   serviceClassification?: ServiceClassification;
   seasonalPeriodLabel?: string;
   seasonalAllowedMonths?: number[];
+}
+
+export interface PlanVideoResolution {
+  kind: 'none' | 'native' | 'youtube' | 'vimeo';
+  src: string;
+  embedUrl?: string;
+  isValid: boolean;
+  error?: string;
+}
+
+export function resolvePlanVideoMedia(videoUrl?: string): PlanVideoResolution {
+  const raw = (videoUrl || '').trim();
+  if (!raw) {
+    return { kind: 'none', src: '', isValid: false };
+  }
+
+  const lower = raw.toLowerCase();
+  if (
+    lower.startsWith('javascript:') ||
+    lower.startsWith('vbscript:') ||
+    (lower.startsWith('data:') && !lower.startsWith('data:video/'))
+  ) {
+    return {
+      kind: 'none',
+      src: '',
+      isValid: false,
+      error: 'Formato de link de vídeo inválido ou não permitido.',
+    };
+  }
+
+  // Local public assets, uploaded video blobs, or inline video data URLs
+  if (
+    raw.startsWith('/') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('data:video/')
+  ) {
+    return {
+      kind: 'native',
+      src: raw,
+      isValid: true,
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return {
+      kind: 'none',
+      src: '',
+      isValid: false,
+      error: 'Introduza um link https:// válido, ficheiro .mp4/.webm ou link do YouTube/Vimeo.',
+    };
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return {
+      kind: 'none',
+      src: '',
+      isValid: false,
+      error: 'Apenas links HTTP/HTTPS de vídeo são suportados.',
+    };
+  }
+
+  const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+
+  // YouTube (watch, shorts, embed, youtu.be)
+  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+    let videoId = '';
+    if (host === 'youtu.be') {
+      videoId = parsed.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (parsed.pathname.startsWith('/shorts/')) {
+      videoId = parsed.pathname.split('/')[2] || '';
+    } else if (parsed.pathname.startsWith('/embed/')) {
+      videoId = parsed.pathname.split('/')[2] || '';
+    } else {
+      videoId = parsed.searchParams.get('v') || '';
+    }
+
+    if (/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+      return {
+        kind: 'youtube',
+        src: raw,
+        embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&rel=0&modestbranding=1&playsinline=1`,
+        isValid: true,
+      };
+    }
+    return {
+      kind: 'none',
+      src: '',
+      isValid: false,
+      error: 'Link do YouTube incompleto. Utilize o link completo do vídeo ou Short.',
+    };
+  }
+
+  // Vimeo
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    const vimeoId = segments.find((s) => /^\d{5,15}$/.test(s)) || '';
+    if (vimeoId) {
+      return {
+        kind: 'vimeo',
+        src: raw,
+        embedUrl: `https://player.vimeo.com/video/${vimeoId}?autoplay=1&muted=1&loop=1&playsinline=1`,
+        isValid: true,
+      };
+    }
+    return {
+      kind: 'none',
+      src: '',
+      isValid: false,
+      error: 'Link do Vimeo inválido.',
+    };
+  }
+
+  // Direct MP4 / WebM / MOV / OGG or other HTTPS streaming video URL
+  return {
+    kind: 'native',
+    src: parsed.toString(),
+    isValid: true,
+  };
+}
+
+export function hasActivePlanVideo(
+  product: Pick<ProductItem, 'mediaType' | 'videoUrl'>
+): boolean {
+  if (product.mediaType === 'image') return false;
+  const resolved = resolvePlanVideoMedia(product.videoUrl);
+  return resolved.isValid && resolved.kind !== 'none';
 }
 
 export function getProductGalleryImages(
@@ -1937,6 +2070,27 @@ export function updateSiteProductContent(
       }
     }
 
+    const nextVideoUrl =
+      patch.videoUrl !== undefined
+        ? patch.videoUrl.trim() || undefined
+        : item.videoUrl;
+    const nextMediaType: 'image' | 'video' | undefined =
+      patch.mediaType !== undefined
+        ? patch.mediaType
+        : patch.videoUrl !== undefined
+        ? nextVideoUrl
+          ? 'video'
+          : 'image'
+        : item.mediaType;
+    const nextVideoDurationLabel =
+      patch.videoDurationLabel !== undefined
+        ? patch.videoDurationLabel.trim() || undefined
+        : item.videoDurationLabel;
+    const nextVideoExcerptCaption =
+      patch.videoExcerptCaption !== undefined
+        ? patch.videoExcerptCaption.trim() || undefined
+        : item.videoExcerptCaption;
+
     return {
       ...item,
       ...patch,
@@ -1947,6 +2101,10 @@ export function updateSiteProductContent(
           : item.description,
       imageUrl: nextPrimaryImage,
       imageUrls: nextImageUrls,
+      mediaType: nextMediaType,
+      videoUrl: nextVideoUrl,
+      videoDurationLabel: nextVideoDurationLabel,
+      videoExcerptCaption: nextVideoExcerptCaption,
       priceKwanza:
         patch.priceKwanza !== undefined && Number.isFinite(patch.priceKwanza)
           ? Math.max(0, Math.round(patch.priceKwanza))
@@ -3558,7 +3716,7 @@ export const INITIAL_FAQ_ITEMS: FaqItemRecord[] = [
     question:
       'Quais são as faixas etárias das turmas e qual o limite de alunos por sala?',
     answer:
-      'Os programas organizam-se em três categorias: Infantis (3 aos 10 anos), Juvenis (9 aos 17 anos) e Adultos (+15 anos). Para assegurar acompanhamento pedagógico rigoroso e segurança, cada turma regular tem lotação máxima de 10 alunos. Quando a Turma 1 atinge 10/10 vagas, o sistema encaminha automaticamente novas inscrições para a Turma 2.',
+      'Os programas organizam-se em três categorias: Infantis (3 aos 10 anos), Juvenis (9 aos 15 anos) e Adultos (+16 anos). Para assegurar acompanhamento pedagógico rigoroso e segurança, cada turma regular tem lotação máxima de 10 alunos. Quando a Turma 1 atinge 10/10 vagas, o sistema encaminha automaticamente novas inscrições para a Turma 2.',
     highlightBadge: 'Máx. 10 alunos/turma',
     actionTargetSection: 'planos',
     actionLabel: 'Consultar Turmas e Vagas',

@@ -79,6 +79,8 @@ import {
   buildCampaignShareUrl,
   buildCampaignSocialShareKit,
   buildSeoMetadataForView,
+  resolvePlanVideoMedia,
+  hasActivePlanVideo,
   ERP_PROVIDER_PRESETS,
   type ProductItem,
   type CollaboratorAccount,
@@ -86,6 +88,7 @@ import {
 import {
   INITIAL_SCHEDULE,
   CATALOG_PRODUCTS,
+  SITE_VIDEO_PRESETS,
   ILU_HERO_CAROUSEL_SLIDES,
   HERO_IMAGE_URL,
   PROMOTION_CAMPAIGNS,
@@ -1840,6 +1843,69 @@ test('SEO Metadata & Schema.org JSON-LD: Generates branded titles, descriptions,
   const adminSeo = buildSeoMetadataForView({ section: 'admin', siteContent: siteMeta });
   assert.equal(adminSeo.robots, 'noindex, nofollow');
 });
+
+test('Class Plan Excerpt Videos: Resolves native MP4/YouTube Shorts/Vimeo safely, uses authentic class-action excerpts on all 14 plans, and supports CMS editing', () => {
+  // 1. All 14 seeded class plans (mensalidades) ship with authentic class-excerpt videos & class-action posters
+  const mensalidades = CATALOG_PRODUCTS.filter((p) => p.category === 'mensalidades');
+  assert.equal(mensalidades.length, 14);
+  assert.ok(SITE_VIDEO_PRESETS.length >= 6);
+  for (const plan of mensalidades) {
+    assert.equal(hasActivePlanVideo(plan), true, `Expected class excerpt video active on ${plan.id}`);
+    assert.match(plan.videoUrl || '', /^\/assets\/videos\/excerto_.*\.mp4$/, `Expected class excerpt MP4 on ${plan.id}`);
+    assert.ok(plan.videoExcerptCaption && plan.videoExcerptCaption.length > 10, `Expected videoExcerptCaption on ${plan.id}`);
+    assert.ok(!plan.imageUrl.includes('product_sapatilhas_treino'), `Class plan ${plan.id} must not use sneakers-on-table photo`);
+    assert.ok(!plan.imageUrl.includes('product_berimbau_pandeiro'), `Class plan ${plan.id} must not use instruments-on-rock photo`);
+    const resolved = resolvePlanVideoMedia(plan.videoUrl);
+    assert.equal(resolved.kind, 'native');
+    assert.equal(resolved.isValid, true);
+  }
+
+  // 2. YouTube Shorts, standard YouTube, and Vimeo URLs resolve to clean autoplay-muted embed URLs
+  const ytShort = resolvePlanVideoMedia('https://www.youtube.com/shorts/dQw4w9WgXcQ');
+  assert.equal(ytShort.kind, 'youtube');
+  assert.equal(ytShort.isValid, true);
+  assert.match(ytShort.embedUrl || '', /^https:\/\/www\.youtube\.com\/embed\/dQw4w9WgXcQ\?/);
+
+  const ytWatch = resolvePlanVideoMedia('https://youtu.be/abc123XYZ_-');
+  assert.equal(ytWatch.kind, 'youtube');
+  assert.equal(ytWatch.isValid, true);
+
+  const vimeo = resolvePlanVideoMedia('https://vimeo.com/123456789');
+  assert.equal(vimeo.kind, 'vimeo');
+  assert.equal(vimeo.isValid, true);
+  assert.match(vimeo.embedUrl || '', /^https:\/\/player\.vimeo\.com\/video\/123456789\?/);
+
+  // 3. Unsafe protocols are blocked
+  const xssAttempt = resolvePlanVideoMedia('javascript:alert(1)');
+  assert.equal(xssAttempt.isValid, false);
+  assert.equal(xssAttempt.kind, 'none');
+
+  const htmlDataAttempt = resolvePlanVideoMedia('data:text/html,<script>alert(1)</script>');
+  assert.equal(htmlDataAttempt.isValid, false);
+
+  const validDataVideo = resolvePlanVideoMedia('data:video/mp4;base64,AAAA');
+  assert.equal(validDataVideo.isValid, true);
+  assert.equal(validDataVideo.kind, 'native');
+
+  // 4. CMS update toggles smoothly between class excerpt video and static image, preserving caption updates
+  const updatedToImage = updateSiteProductContent(CATALOG_PRODUCTS, 'srv_01_flexibilidade', {
+    mediaType: 'image',
+  });
+  const flexAsImage = updatedToImage.find((p) => p.id === 'srv_01_flexibilidade')!;
+  assert.equal(hasActivePlanVideo(flexAsImage), false);
+
+  const updatedToYoutube = updateSiteProductContent(updatedToImage, 'srv_01_flexibilidade', {
+    mediaType: 'video',
+    videoUrl: 'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+    videoDurationLabel: '0:15',
+    videoExcerptCaption: 'Excerto gravado na turma matinal de terça-feira.',
+  });
+  const flexAsYt = updatedToYoutube.find((p) => p.id === 'srv_01_flexibilidade')!;
+  assert.equal(hasActivePlanVideo(flexAsYt), true);
+  assert.equal(flexAsYt.videoDurationLabel, '0:15');
+  assert.equal(flexAsYt.videoExcerptCaption, 'Excerto gravado na turma matinal de terça-feira.');
+});
+
 
 
 

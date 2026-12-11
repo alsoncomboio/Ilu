@@ -33,6 +33,10 @@ import {
   Search,
 } from 'lucide-react';
 import {
+  PlanShortVideoPreview,
+  PlanVideoLightboxModal,
+} from './PlanShortVideoPreview';
+import {
   formatKwanza,
   calculateTuitionPackageQuote,
   resolveTurmaAllocationForService,
@@ -208,7 +212,7 @@ const WELLNESS_PILLARS: {
   },
   {
     id: 'desenvolvimento_jovem',
-    title: 'Crescimento Saudável (3–17 anos)',
+    title: 'Crescimento Saudável (3–15 anos)',
     subtitle: 'Ballet Infantil, Capoeira Kids/Juvenil & Teens',
     outcome: 'Coordenação motora, autoestima e rotina ativa longe dos ecrãs.',
   },
@@ -255,6 +259,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     seasonalServices,
     storeArticles,
   } = separatePlansAndArticles(products);
+
+  // Short-video Lightbox state for class plan cards
+  const [expandedVideoPlan, setExpandedVideoPlan] = useState<ProductItem | null>(
+    null
+  );
 
   // Community & Testimonials Interactive State
   const [localTestimonials, setLocalTestimonials] = useState<
@@ -869,23 +878,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         }`}
       >
         <div>
-          {/* 1. Topo Fotográfico Editorial Limpo com Barra Suave de % de Ocupação */}
+          {/* 1. Topo em Vídeo Curto (ou Fotografia Editorial) com Barra Suave de % de Ocupação */}
           <div className="relative h-44 bg-stone-900 overflow-hidden">
-            {!failedImages[plan.id] ? (
-              <img
-                src={plan.imageUrl}
-                alt={plan.name}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={() =>
-                  setFailedImages((prev) => ({ ...prev, [plan.id]: true }))
-                }
-                className="w-full h-full object-cover object-center opacity-90 group-hover:scale-105 transition-transform duration-700"
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-stone-800 to-stone-950" />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/25 to-stone-950/15" />
+            <PlanShortVideoPreview
+              plan={plan}
+              posterFailed={Boolean(failedImages[plan.id])}
+              onPosterError={() =>
+                setFailedImages((prev) => ({ ...prev, [plan.id]: true }))
+              }
+              onExpandVideo={(selectedPlan) => setExpandedVideoPlan(selectedPlan)}
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/20 to-stone-950/20" />
 
             {/* Título + Barra de Progressão Soft com % de Ocupação */}
             <div className="absolute bottom-3 inset-x-3.5 space-y-2">
@@ -1053,13 +1056,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     },
     {
       id: 'juvenis' as const,
-      title: 'Planos Juvenis (9 aos 17 anos) — Energia, Confiança & Foco',
+      title: 'Planos Juvenis (9 aos 15 anos) — Energia, Confiança & Foco',
       subtitle: 'Vitalidade física, autodomínio, expressão e rotina ativa longe dos ecrãs',
       items: plansByAge.juvenis,
     },
     {
       id: 'adultos' as const,
-      title: 'Planos Adultos (+15 anos) — Longevidade, Corpo & Mente',
+      title: 'Planos Adultos (+16 anos) — Longevidade, Corpo & Mente',
       subtitle: 'Alívio do stress, mobilidade articular, condicionamento e bem-estar integral',
       items: plansByAge.adultos,
     },
@@ -1499,12 +1502,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {
                     id: 'juvenis' as const,
                     title: 'Planos Juvenis',
-                    badge: `9–17a (${fullPlansByAge.juvenis.length})`,
+                    badge: `9–15a (${fullPlansByAge.juvenis.length})`,
                   },
                   {
                     id: 'adultos' as const,
                     title: 'Planos Adultos',
-                    badge: `+15a (${fullPlansByAge.adultos.length})`,
+                    badge: `+16a (${fullPlansByAge.adultos.length})`,
                   },
                   {
                     id: 'planos_personalizados' as const,
@@ -1900,9 +1903,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 : selectedPlanAgeTab === 'criancas'
                 ? 'Planos Infantis (3 aos 10 anos)'
                 : selectedPlanAgeTab === 'juvenis'
-                ? 'Planos Juvenis (9 aos 17 anos)'
+                ? 'Planos Juvenis (9 aos 15 anos)'
                 : selectedPlanAgeTab === 'adultos'
-                ? 'Planos Adultos (+15 anos)'
+                ? 'Planos Adultos (+16 anos)'
                 : selectedPlanAgeTab === 'planos_personalizados'
                 ? 'Planos Personalizados (Aulas Privadas, Coreografias & Mentoria 1-on-1)'
                 : selectedPlanAgeTab === 'servicos'
@@ -2598,7 +2601,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             );
                           })}
                         </optgroup>
-                        <optgroup label="Planos Juvenis (9 aos 17 anos)">
+                        <optgroup label="Planos Juvenis (9 aos 15 anos)">
                           {fullPlansByAge.juvenis.map((srv) => {
                             const res = resolveTurmaAllocationForService(
                               srv.id,
@@ -2612,7 +2615,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             );
                           })}
                         </optgroup>
-                        <optgroup label="Planos Adultos (+15 anos)">
+                        <optgroup label="Planos Adultos (+16 anos)">
                           {fullPlansByAge.adultos.map((srv) => {
                             const res = resolveTurmaAllocationForService(
                               srv.id,
@@ -2696,7 +2699,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               );
                             })}
                           </optgroup>
-                          <optgroup label="Planos Juvenis (9 aos 17 anos)">
+                          <optgroup label="Planos Juvenis (9 aos 15 anos)">
                             {fullPlansByAge.juvenis.map((srv) => {
                               const res = resolveTurmaAllocationForService(
                                 srv.id,
@@ -2710,7 +2713,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               );
                             })}
                           </optgroup>
-                          <optgroup label="Planos Adultos (+15 anos)">
+                          <optgroup label="Planos Adultos (+16 anos)">
                             {fullPlansByAge.adultos.map((srv) => {
                               const res = resolveTurmaAllocationForService(
                                 srv.id,
@@ -5232,6 +5235,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
         </section>
       )}
+
+      <PlanVideoLightboxModal
+        plan={expandedVideoPlan}
+        onClose={() => setExpandedVideoPlan(null)}
+        onSelectPlan={(selectedPlan) => handleQuickAdd(selectedPlan)}
+      />
     </div>
   );
 };

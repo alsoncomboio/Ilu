@@ -26,11 +26,54 @@ export const INSTRUMENTS_IMAGE_URL =
 export const DANCE_GEAR_IMAGE_URL =
   '/src/assets/images/product_sapatilhas_treino_1794918069837.jpg';
 
+export const AULA_BALLET_IMAGE_URL =
+  '/src/assets/images/aula_ballet_infantil_1797028715122.jpg';
+export const AULA_CAPOEIRA_IMAGE_URL =
+  '/src/assets/images/aula_capoeira_roda_1797028714870.jpg';
+export const AULA_HIPHOP_KPOP_IMAGE_URL =
+  '/src/assets/images/aula_hiphop_kpop_teens_1797028715140.jpg';
+export const AULA_FLEX_CONTEMP_IMAGE_URL =
+  '/src/assets/images/aula_flexibilidade_contemporanea_1797028716403.jpg';
+export const AULA_KUDURO_IMAGE_URL =
+  '/src/assets/images/aula_kuduro_afrohouse_1797028716569.jpg';
+export const AULA_KIZOMBA_IMAGE_URL =
+  '/src/assets/images/aula_kizomba_heels_1797028717685.jpg';
+
 export const SITE_MEDIA_GALLERY_PRESETS: {
   id: string;
   label: string;
   imageUrl: string;
 }[] = [
+  {
+    id: 'img_aula_ballet',
+    label: 'Aula Real: Ballet Infantil & Baby',
+    imageUrl: AULA_BALLET_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_capoeira',
+    label: 'Aula Real: Roda & Treino de Capoeira',
+    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_hiphop_kpop',
+    label: 'Aula Real: K-Pop & Hip-Hop Juvenil',
+    imageUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_flex_contemp',
+    label: 'Aula Real: Flexibilidade & Contemporânea',
+    imageUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_kuduro',
+    label: 'Aula Real: Kuduro & Afrohouse',
+    imageUrl: AULA_KUDURO_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_kizomba',
+    label: 'Aula Real: Kizomba & High Heels',
+    imageUrl: AULA_KIZOMBA_IMAGE_URL,
+  },
   {
     id: 'img_capoeira_danca',
     label: 'Estúdio Capoeira & Dança (Hero)',
@@ -38,18 +81,84 @@ export const SITE_MEDIA_GALLERY_PRESETS: {
   },
   {
     id: 'img_sapatilhas_treino',
-    label: 'Equipamento Ballet & Dança',
+    label: 'Boutique: Equipamento Ballet & Dança',
     imageUrl: DANCE_GEAR_IMAGE_URL,
   },
   {
     id: 'img_abada_uniforme',
-    label: 'Uniforme Oficial & Abadá',
+    label: 'Boutique: Uniforme Oficial & Abadá',
     imageUrl: UNIFORM_IMAGE_URL,
   },
   {
     id: 'img_berimbau_pandeiro',
-    label: 'Instrumentos & Roda',
+    label: 'Boutique: Instrumentos & Roda',
     imageUrl: INSTRUMENTS_IMAGE_URL,
+  },
+];
+
+export const EXCERTO_VIDEO_BALLET_URL = '/assets/videos/excerto_ballet_infantil.mp4';
+export const EXCERTO_VIDEO_CAPOEIRA_URL = '/assets/videos/excerto_capoeira_roda.mp4';
+export const EXCERTO_VIDEO_HIPHOP_KPOP_URL = '/assets/videos/excerto_hiphop_kpop.mp4';
+export const EXCERTO_VIDEO_FLEX_CONTEMP_URL =
+  '/assets/videos/excerto_flexibilidade_contemporanea.mp4';
+export const EXCERTO_VIDEO_KUDURO_URL = '/assets/videos/excerto_kuduro_afrohouse.mp4';
+export const EXCERTO_VIDEO_KIZOMBA_URL = '/assets/videos/excerto_kizomba_heels.mp4';
+
+export const SITE_VIDEO_PRESETS: {
+  id: string;
+  label: string;
+  durationLabel: string;
+  excerptCaption: string;
+  videoUrl: string;
+  posterUrl: string;
+}[] = [
+  {
+    id: 'vid_excerto_ballet',
+    label: 'Excerto: Aula de Ballet Infantil',
+    durationLabel: '0:08',
+    excerptCaption: 'Postura na barra, equilíbrio e musicalidade acompanhados pela professora.',
+    videoUrl: EXCERTO_VIDEO_BALLET_URL,
+    posterUrl: AULA_BALLET_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_capoeira',
+    label: 'Excerto: Treino & Roda de Capoeira',
+    durationLabel: '0:08',
+    excerptCaption: 'Ginga, golpes de meia-lua, esquivas e roda ao som do berimbau ao vivo.',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    posterUrl: AULA_CAPOEIRA_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_hiphop_kpop',
+    label: 'Excerto: Aula K-Pop & Hip-Hop Juvenil',
+    durationLabel: '0:08',
+    excerptCaption: 'Sequência coreográfica sincronizada em turma juvenil com ritmo e precisão.',
+    videoUrl: EXCERTO_VIDEO_HIPHOP_KPOP_URL,
+    posterUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_flex_contemp',
+    label: 'Excerto: Flexibilidade & Contemporânea',
+    durationLabel: '0:08',
+    excerptCaption: 'Alongamento guiado, trabalho de solo, respiração e amplitude articular.',
+    videoUrl: EXCERTO_VIDEO_FLEX_CONTEMP_URL,
+    posterUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_kuduro',
+    label: 'Excerto: Aula de Kuduro & Afrohouse',
+    durationLabel: '0:08',
+    excerptCaption: 'Energia de estúdio, footwork rápido e coreografia coletiva angolana.',
+    videoUrl: EXCERTO_VIDEO_KUDURO_URL,
+    posterUrl: AULA_KUDURO_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_kizomba',
+    label: 'Excerto: Aula de Kizomba & Dança a Par',
+    durationLabel: '0:08',
+    excerptCaption: 'Condução suave, musicalidade angolana e conexão a par em ambiente intimista.',
+    videoUrl: EXCERTO_VIDEO_KIZOMBA_URL,
+    posterUrl: AULA_KIZOMBA_IMAGE_URL,
   },
 ];
 
@@ -432,7 +541,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Turma 1 (Seg/Qui 08:00) ou Turma 2 (Qua 08:00 / Sáb 07:00)',
     description:
       'Prática consciente de amplitude articular, respiração e alongamento ativo para descomprimir o corpo e restaurar a postura.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_FLEX_CONTEMP_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: abertura de anca, respiração e mobilidade assistida pela instrutora.',
     stockStatus: 'Turma 1 Lotada (10/10) · Vagas Turma 2',
   },
   {
@@ -452,7 +566,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Segundas e Quintas (09:15 – 10:15)',
     description:
       'Movimento orgânico, respiração e presença mental através da técnica contemporânea e expressão corporal.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_FLEX_CONTEMP_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: trabalho de solo, fluidez corporal e transições em estúdio.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -472,7 +591,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '30 000 AKZ / mês · Segundas e Quintas (15:15 – 16:15)',
     description:
       'Despertar corporal lúdico, coordenação motora, postura saudável e criatividade para a primeira infância.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: AULA_BALLET_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_BALLET_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: equilíbrio lúdico, passos iniciais e expressão musical infantil.',
     stockStatus: 'Turma Infantil',
   },
   {
@@ -492,7 +616,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '30 000 AKZ / mês · Turma 1 (Seg/Qui 16:30) ou Turma 2 (Qua 15:15 / Sáb 10:20)',
     description:
       'Educação postural, concentração, graça e disciplina positiva através do ballet clássico dos 6 aos 10 anos.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: AULA_BALLET_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_BALLET_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: alinhamento postural, posições de braços e correção individual.',
     stockStatus: 'Turma 1 Lotada (10/10) · Vagas Turma 2',
   },
   {
@@ -503,7 +632,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     category: 'mensalidades',
     categoryLabel: 'Juvenis',
     ageGroup: 'juvenis',
-    ageRangeLabel: '11 aos 17 anos',
+    ageRangeLabel: '11 aos 15 anos',
     wellnessPillar: 'desenvolvimento_jovem',
     mindBodyBenefit: 'Bem-Estar Juvenil: Socialização saudável, cardio ativo e confiança',
     priceKwanza: 25000,
@@ -512,7 +641,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Turma 1 (Seg/Qui 17:50) ou Turma 2 (Qua 17:50 / Sáb 11:30)',
     description:
       'Vida ativa longe dos ecrãs: coordenação rítmica, espírito de equipa e vitalidade para adolescentes.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_HIPHOP_KPOP_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: coreografia K-Pop sincronizada em turma juvenil no espelho.',
     stockStatus: 'Turma 1 Lotada (10/10) · Vagas Turma 2',
   },
   {
@@ -523,7 +657,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     category: 'mensalidades',
     categoryLabel: 'Juvenis',
     ageGroup: 'juvenis',
-    ageRangeLabel: '11 aos 17 anos',
+    ageRangeLabel: '11 aos 15 anos',
     wellnessPillar: 'desenvolvimento_jovem',
     mindBodyBenefit: 'Bem-Estar Juvenil: Libertação de energia, ritmo e expressão autêntica',
     priceKwanza: 25000,
@@ -532,7 +666,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Segundas e Quintas (19:00 – 20:00)',
     description:
       'Cultura urbana saudável, agilidade física, criatividade e bem-estar mental para jovens.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_HIPHOP_KPOP_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: groove urbano, saltos e sequência rítmica guiada pelo professor.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -552,7 +691,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Turma 1 (Seg/Qui 20:10) ou Turma 2 (Qua 19:00 / Sáb 08:00)',
     description:
       'Empoderamento pessoal, equilíbrio postural, tonificação muscular e expressão confiante.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: AULA_KIZOMBA_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_KIZOMBA_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: postura em salto, presença cénica e fluidez em estúdio noturno.',
     stockStatus: 'Turmas 1 e 2',
   },
   {
@@ -572,7 +716,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (Manhã 08:00 ou Noite 20:10)',
     description:
       'Treino funcional metabólico para vitalidade diária, força muscular, clareza mental e prevenção de lesões.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_KUDURO_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_KUDURO_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: circuito cardio-funcional em grupo com alto ritmo e energia.',
     stockStatus: 'Manhã e Noite',
   },
   {
@@ -592,7 +741,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (09:15 – 10:15)',
     description:
       'Despertar ativo de corpo e mente através da ginga, mobilidade dinâmica, reflexos e musicalidade.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: treino técnico de ginga, meia-lua e esquivas em roda matinal.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -612,18 +766,23 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (15:15 – 16:15)',
     description:
       'Desenvolvimento integral infantil unindo movimento acrobático seguro, instrumentos e valores de equipa.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: roda interativa, ritmo de berimbau e coordenação lúdica.',
     stockStatus: 'Relatório Parental Incluído',
   },
   {
     id: 'srv_11_capoeira_juvenil',
     codeNumber: 11,
     sku: 'SRV-011',
-    name: 'Capoeira Juvenil (9 aos 14 anos)',
+    name: 'Capoeira Juvenil (9 aos 15 anos)',
     category: 'mensalidades',
     categoryLabel: 'Juvenis',
     ageGroup: 'juvenis',
-    ageRangeLabel: '9 aos 14 anos',
+    ageRangeLabel: '9 aos 15 anos',
     wellnessPillar: 'desenvolvimento_jovem',
     mindBodyBenefit: 'Bem-Estar Juvenil: Autodomínio, foco, vigor físico e pertença comunitária',
     priceKwanza: 25000,
@@ -631,8 +790,13 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     linkedModalityKey: 'capoeira_juvenil',
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (16:30 – 17:30)',
     description:
-      'Saúde física e emocional para jovens dos 9 aos 14 anos através da arte marcial, música e disciplina.',
-    imageUrl: HERO_IMAGE_URL,
+      'Saúde física e emocional para jovens dos 9 aos 15 anos através da arte marcial, música e disciplina.',
+    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: jogo técnico em roda, reflexos e musicalidade juvenil.',
     stockStatus: 'Relatório Parental Incluído',
   },
   {
@@ -643,7 +807,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     category: 'mensalidades',
     categoryLabel: 'Adultos',
     ageGroup: 'adultos',
-    ageRangeLabel: 'Jovens & Adultos (+15 anos)',
+    ageRangeLabel: 'Jovens & Adultos (+16 anos)',
     wellnessPillar: 'energia_vitalidade',
     mindBodyBenefit: 'Corpo & Mente: Descarga de stress, cardio intenso e alegria coletiva',
     priceKwanza: 25000,
@@ -652,7 +816,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (17:50 – 18:50)',
     description:
       'Alta queima calórica, libertação de endorfinas e conexão com as raízes rítmicas angolanas.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_KUDURO_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_KUDURO_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: passos de Afrohouse e Kuduro em ritmo elevado com a turma.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -663,7 +832,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     category: 'mensalidades',
     categoryLabel: 'Adultos',
     ageGroup: 'adultos',
-    ageRangeLabel: 'Jovens & Adultos (+15 anos)',
+    ageRangeLabel: 'Jovens & Adultos (+16 anos)',
     wellnessPillar: 'energia_vitalidade',
     mindBodyBenefit: 'Corpo & Mente: Força funcional, presença mental na roda e espírito de tribo',
     priceKwanza: 25000,
@@ -672,7 +841,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (19:00 – 20:00) + Roda Sábado',
     description:
       'Prática holística que integra condicionamento físico, destreza mental, música ao vivo e filosofia de vida.',
-    imageUrl: HERO_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: roda tradicional com berimbau, atabaque e jogo fluido entre alunos.',
     stockStatus: 'Recomendado',
   },
   {
@@ -692,7 +866,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Quartas (20:10 – 21:10) e Sábados (09:15 – 10:15)',
     description:
       'Harmonia entre corpo e mente através da dança a par, musicalidade angolana e desconexão da rotina.',
-    imageUrl: DANCE_GEAR_IMAGE_URL,
+    imageUrl: AULA_KIZOMBA_IMAGE_URL,
+    mediaType: 'video',
+    videoUrl: EXCERTO_VIDEO_KIZOMBA_URL,
+    videoDurationLabel: '0:08',
+    videoExcerptCaption:
+      'Excerto da aula: prática de Kizomba a par com condução, tempo e musicalidade.',
     stockStatus: 'Individual ou Par (-5%)',
   },
 
@@ -1249,7 +1428,7 @@ export const OFFICIAL_TIMETABLE_GRID: OfficialTimetableRow[] = [
   {
     timeSlot: '16:30 – 17:30',
     segundasQuintas: 'Ballet Infantil (6 aos 10 anos)',
-    tercasSextas: 'Capoeira Juvenil (9 aos 14 anos)',
+    tercasSextas: 'Capoeira Juvenil (9 aos 15 anos)',
     quartas: 'Pausa Técnica / Ensaios / Privadas',
     sabados: 'Especial - Roda/workshop',
   },
@@ -1563,20 +1742,20 @@ export const INITIAL_SCHEDULE: ScheduledClassItem[] = [
     enrolledCount: 8,
   },
 
-  // 11. Capoeira Juvenil (9 aos 14 anos)
+  // 11. Capoeira Juvenil (9 aos 15 anos)
   {
     id: 'cls_ter_1630_cap_juv',
     serviceId: 'srv_11_capoeira_juvenil',
     modalityKey: 'capoeira_juvenil',
-    modalityName: 'Capoeira Juvenil (9 aos 14 anos)',
+    modalityName: 'Capoeira Juvenil (9 aos 15 anos)',
     turmaLabel: 'Turma Juvenil (Ter/Sex)',
-    title: 'Capoeira Juvenil (9 aos 14 anos)',
+    title: 'Capoeira Juvenil (9 aos 15 anos)',
     modality: 'Capoeira',
     instructor: 'Mestre Kalunga',
     dayOfWeek: 'Terças e Sextas',
     timeRange: '16:30 – 17:30',
     studioRoom: 'Salão Principal',
-    level: 'Juvenil (9 aos 14 anos)',
+    level: 'Juvenil (9 aos 15 anos)',
     monthlyPriceKwanza: 25000,
     capacity: MAX_CLASS_CAPACITY,
     enrolledCount: 7,
@@ -1644,7 +1823,7 @@ export interface StudentAttendanceRow {
   id: string;
   studentName: string;
   studentCode: string;
-  ageGroup: 'Juvenil (10-16 anos)' | 'Adulto';
+  ageGroup: 'Juvenil (9–15 anos)' | 'Adulto';
   turma: string;
   modality: string;
   graduationCord: string;
@@ -1670,9 +1849,9 @@ export const INITIAL_STUDENTS_ATTENDANCE: StudentAttendanceRow[] = [
     id: 'stu_01',
     studentName: 'Mateus Kassoma ("Relâmpago")',
     studentCode: 'GR-2026-089',
-    ageGroup: 'Juvenil (10-16 anos)',
+    ageGroup: 'Juvenil (9–15 anos)',
     turma: 'Turma Juvenil (Ter/Sex)',
-    modality: 'Capoeira Juvenil (9 aos 14 anos)',
+    modality: 'Capoeira Juvenil (9 aos 15 anos)',
     graduationCord: 'Corda Verde e Amarela — Aluno Graduado',
     parentName: 'Eng.º Sebastião Kassoma',
     parentEmail: 'sebastiao.kassoma@familia.ao',
@@ -1694,7 +1873,7 @@ export const INITIAL_STUDENTS_ATTENDANCE: StudentAttendanceRow[] = [
     id: 'stu_02',
     studentName: 'Kianda Sebastião ("Andorinha")',
     studentCode: 'GR-2026-114',
-    ageGroup: 'Juvenil (10-16 anos)',
+    ageGroup: 'Juvenil (9–15 anos)',
     turma: 'Turma 1 (Seg/Qui)',
     modality: 'Ballet Infantil (6 aos 10 anos)',
     graduationCord: 'Nível II — Intermédio Clássico',
@@ -1740,7 +1919,7 @@ export const INITIAL_STUDENTS_ATTENDANCE: StudentAttendanceRow[] = [
     id: 'stu_04',
     studentName: 'Yola Lourenço ("Estrela")',
     studentCode: 'GR-2026-168',
-    ageGroup: 'Juvenil (10-16 anos)',
+    ageGroup: 'Juvenil (9–15 anos)',
     turma: 'Turma 1 (Seg/Qui)',
     modality: 'K-Pop (Teens)',
     graduationCord: 'Coreografia Avançada — Performance',

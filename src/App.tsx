@@ -163,7 +163,7 @@ const INITIAL_ORDERS: OrderRecord[] = [
   {
     orderId: 'ord_seed_901',
     customerName: 'Mateus Kassoma ("Relâmpago")',
-    itemsSummary: '1x Capoeira Juvenil (9 aos 14 anos) — Mensalidade (mês)',
+    itemsSummary: '1x Capoeira Juvenil (9 aos 15 anos) — Mensalidade (mês)',
     totalKwanza: 25000,
     multicaixaEntity: '00842',
     multicaixaReference: '904 128 331',
@@ -250,9 +250,61 @@ export default function App() {
   const [authModalReason, setAuthModalReason] = useState<string | null>(null);
   const [resumeCheckoutAfterAuth, setResumeCheckoutAfterAuth] = useState(false);
 
-  // Dynamic CMS Content, Images & Catalog State (editable via Backoffice)
-  const [catalogProducts, setCatalogProducts] =
-    useState<ProductItem[]>(CATALOG_PRODUCTS);
+  // Dynamic CMS Content, Images, Short Videos & Catalog State (editable via Backoffice)
+  const [catalogProducts, setCatalogProducts] = useState<ProductItem[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('ilu_catalog_products_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as ProductItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const seedById = new Map(CATALOG_PRODUCTS.map((p) => [p.id, p]));
+          return parsed.map((item) => {
+            const seedMatch = seedById.get(item.id);
+            if (seedMatch && item.category === 'mensalidades') {
+              const refreshed: ProductItem = { ...item };
+              const hasLegacyGenericVideo =
+                !item.videoUrl ||
+                item.videoUrl.startsWith('/assets/videos/plano_');
+              if (
+                (item.mediaType === undefined || hasLegacyGenericVideo) &&
+                seedMatch.videoUrl
+              ) {
+                refreshed.mediaType = seedMatch.mediaType;
+                refreshed.videoUrl = seedMatch.videoUrl;
+                refreshed.videoDurationLabel = seedMatch.videoDurationLabel;
+              }
+              if (!item.videoExcerptCaption && seedMatch.videoExcerptCaption) {
+                refreshed.videoExcerptCaption = seedMatch.videoExcerptCaption;
+              }
+              if (
+                item.imageUrl.includes('product_sapatilhas_treino') ||
+                item.imageUrl.includes('product_berimbau_pandeiro') ||
+                item.imageUrl.includes('hero_capoeira_danca')
+              ) {
+                refreshed.imageUrl = seedMatch.imageUrl;
+              }
+              if (
+                item.ageRangeLabel === '11 aos 17 anos' ||
+                item.ageRangeLabel === 'Jovens & Adultos (+15 anos)' ||
+                item.ageRangeLabel === '9 aos 14 anos'
+              ) {
+                refreshed.ageRangeLabel = seedMatch.ageRangeLabel;
+              }
+              if (item.name === 'Capoeira Juvenil (9 aos 14 anos)') {
+                refreshed.name = seedMatch.name;
+                refreshed.description = seedMatch.description;
+              }
+              return refreshed;
+            }
+            return item;
+          });
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+    return CATALOG_PRODUCTS;
+  });
   const [heroSlides, setHeroSlides] = useState<IluCarouselSlide[]>(() => {
     try {
       const saved = window.localStorage.getItem('ilu_hero_slides_v1');
@@ -324,6 +376,23 @@ export default function App() {
     }
     return INITIAL_SITE_CONTENT;
   });
+
+  useEffect(() => {
+    try {
+      // Skip storing huge inline data:video blobs that could exceed localStorage quota
+      const storable = catalogProducts.map((item) =>
+        item.videoUrl && item.videoUrl.startsWith('data:video/') && item.videoUrl.length > 500_000
+          ? { ...item, videoUrl: undefined }
+          : item
+      );
+      window.localStorage.setItem(
+        'ilu_catalog_products_v1',
+        JSON.stringify(storable)
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [catalogProducts]);
 
   useEffect(() => {
     try {
@@ -481,7 +550,7 @@ export default function App() {
     {
       bookingId: 'bk_seed_1',
       classId: 'cls_ter_1630_cap_juv',
-      classTitle: 'Capoeira Juvenil (9 aos 14 anos)',
+      classTitle: 'Capoeira Juvenil (9 aos 15 anos)',
       instructorName: 'Mestre Kalunga',
       scheduleLabel: 'Terças e Sextas · 16:30 – 17:30',
       studentName: 'Mateus Kassoma ("Relâmpago")',
@@ -1203,7 +1272,7 @@ export default function App() {
             id: `stu_${Date.now()}_${idx}`,
             studentName: cleanFull,
             studentCode: `GR-2026-${String(200 + prev.length + idx)}`,
-            ageGroup: prof.isMinor ? 'Juvenil (10-16 anos)' : 'Adulto',
+            ageGroup: prof.isMinor ? 'Juvenil (9–15 anos)' : 'Adulto',
             turma: turmaLabel,
             modality: modalityName,
             graduationCord: 'Corda Crua — Iniciante (Batizado)',
@@ -1749,12 +1818,12 @@ export default function App() {
                         {
                           id: 'juvenis' as const,
                           label: 'Planos Juvenis',
-                          badge: '9–17 anos',
+                          badge: '9–15 anos',
                         },
                         {
                           id: 'adultos' as const,
                           label: 'Planos Adultos',
-                          badge: '+15 anos',
+                          badge: '+16 anos',
                         },
                         {
                           id: 'planos_personalizados' as const,

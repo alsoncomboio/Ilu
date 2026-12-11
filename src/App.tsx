@@ -311,11 +311,10 @@ export default function App() {
         }
         if (
           merged.brandLogoUrl &&
-          (merged.brandLogoUrl.includes('%23D97706') ||
-            merged.brandLogoUrl.includes('#D97706') ||
-            (merged.brandLogoUrl.startsWith('data:image/svg+xml') &&
-              merged.brandLogoUrl.includes('rx%3D%2226%22') &&
-              merged.brandLogoUrl.includes('%23151E29')))
+          merged.brandLogoUrl.startsWith('data:image/svg+xml') &&
+          (merged.brandLogoUrl.includes('stroke-dasharray') ||
+            merged.brandLogoUrl.includes('%23D97706') ||
+            merged.brandLogoUrl.includes('#D97706'))
         ) {
           merged.brandLogoUrl = DEFAULT_ILU_LOGO_DATA_URL;
         }
@@ -409,6 +408,18 @@ export default function App() {
       document.head.appendChild(jsonLdScript);
     }
     jsonLdScript.textContent = JSON.stringify(seo.structuredData);
+
+    const activeIconHref =
+      siteContent.brandLogoUrl && siteContent.brandLogoUrl !== DEFAULT_ILU_LOGO_DATA_URL
+        ? siteContent.brandLogoUrl
+        : '/favicon.png';
+    let iconLink = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!iconLink) {
+      iconLink = document.createElement('link');
+      iconLink.setAttribute('rel', 'icon');
+      document.head.appendChild(iconLink);
+    }
+    iconLink.setAttribute('href', activeIconHref);
   }, [activeTab, activeStoreSection, siteContent, faqItems]);
 
   const effectiveHeroSlides = mergeCampaignsIntoHeroSlides(

@@ -54,15 +54,7 @@ export const SITE_MEDIA_GALLERY_PRESETS: {
 ];
 
 export const DEFAULT_ILU_LOGO_DATA_URL =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
-      <circle cx="60" cy="46" r="38" stroke="#3F6280" stroke-width="4" stroke-dasharray="6 4"/>
-      <path d="M39 62C46 42 56 28 76 24C67 38 66 50 76 66" stroke="#151E29" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="53" cy="29" r="6.5" fill="#5B82A0"/>
-      <text x="60" y="112" text-anchor="middle" fill="#151E29" font-family="Georgia, serif" font-weight="bold" font-size="23" letter-spacing="3">ILU</text>
-    </svg>`
-  );
+  '/assets/aistudio/ilu_logo_transparent.png';
 
 export const INITIAL_SITE_CONTENT: SiteInstitutionalContent = {
   brandName: 'Ilu Academy',

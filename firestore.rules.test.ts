@@ -814,7 +814,10 @@ test('Backoffice Invisibility for Common Users, Granular Collaborator Access Mat
   });
   assert.equal(updatedSlides[0]!.headline, 'Ilu Academy Kilamba — Novo Destaque');
   assert.equal(updatedSlides[0]!.imageUrl, '/src/assets/images/product_berimbau_1782235969103.jpg');
-  assert.ok(INITIAL_SITE_CONTENT.brandLogoUrl.startsWith('data:image/svg+xml'));
+  assert.equal(
+    INITIAL_SITE_CONTENT.brandLogoUrl,
+    '/assets/aistudio/ilu_logo_transparent.png'
+  );
 });
 
 test('Unified Room Manager (Gestor de Sala): Planos Personalizados and Arrendamento share official slots and prevent overbooking', () => {

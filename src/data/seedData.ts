@@ -26,16 +26,33 @@ export const INSTRUMENTS_IMAGE_URL =
 export const DANCE_GEAR_IMAGE_URL =
   '/src/assets/images/product_sapatilhas_treino_1794918069837.jpg';
 
-export const AULA_BALLET_IMAGE_URL =
+// 14 Imagens Únicas Enquadradas por Categoria (Infantil, Juvenil, Adulto) e Modalidade
+export const AULA_BABY_BALLET_IMAGE_URL =
+  '/src/assets/images/aula_baby_ballet_3a5_1797029440033.jpg';
+export const AULA_BALLET_INFANTIL_IMAGE_URL =
   '/src/assets/images/aula_ballet_infantil_1797028715122.jpg';
-export const AULA_CAPOEIRA_IMAGE_URL =
-  '/src/assets/images/aula_capoeira_roda_1797028714870.jpg';
-export const AULA_HIPHOP_KPOP_IMAGE_URL =
+export const AULA_CAPOEIRA_KIDS_IMAGE_URL =
+  '/src/assets/images/aula_capoeira_kids_4a8_1797029442680.jpg';
+export const AULA_KPOP_TEENS_IMAGE_URL =
   '/src/assets/images/aula_hiphop_kpop_teens_1797028715140.jpg';
-export const AULA_FLEX_CONTEMP_IMAGE_URL =
+export const AULA_HIPHOP_TEENS_IMAGE_URL =
+  '/src/assets/images/aula_hiphop_street_juvenil_1797029443379.jpg';
+export const AULA_CAPOEIRA_JUVENIL_IMAGE_URL =
+  '/src/assets/images/aula_capoeira_juvenil_9a15_1797029445342.jpg';
+export const AULA_FLEXIBILIDADE_IMAGE_URL =
   '/src/assets/images/aula_flexibilidade_contemporanea_1797028716403.jpg';
+export const AULA_CONTEMPORANEA_IMAGE_URL =
+  '/assets/posters/aula_contemporanea_noite.jpg';
+export const AULA_HIGH_HEELS_IMAGE_URL =
+  '/src/assets/images/aula_high_heels_adulto_1797029446618.jpg';
+export const AULA_CONDICIONAMENTO_IMAGE_URL =
+  '/src/assets/images/aula_condicionamento_fisico_1797029444674.jpg';
+export const AULA_CAPOEIRA_MATINAL_IMAGE_URL =
+  '/assets/posters/aula_capoeira_matinal.jpg';
 export const AULA_KUDURO_IMAGE_URL =
   '/src/assets/images/aula_kuduro_afrohouse_1797028716569.jpg';
+export const AULA_CAPOEIRA_ADULTO_IMAGE_URL =
+  '/src/assets/images/aula_capoeira_roda_1797028714870.jpg';
 export const AULA_KIZOMBA_IMAGE_URL =
   '/src/assets/images/aula_kizomba_heels_1797028717685.jpg';
 
@@ -45,39 +62,74 @@ export const SITE_MEDIA_GALLERY_PRESETS: {
   imageUrl: string;
 }[] = [
   {
-    id: 'img_aula_ballet',
-    label: 'Aula Real: Ballet Infantil & Baby',
-    imageUrl: AULA_BALLET_IMAGE_URL,
+    id: 'img_aula_baby_ballet',
+    label: 'Infantil: Baby Ballet (3–5 anos)',
+    imageUrl: AULA_BABY_BALLET_IMAGE_URL,
   },
   {
-    id: 'img_aula_capoeira',
-    label: 'Aula Real: Roda & Treino de Capoeira',
-    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    id: 'img_aula_ballet_infantil',
+    label: 'Infantil: Ballet Infantil (6–10 anos)',
+    imageUrl: AULA_BALLET_INFANTIL_IMAGE_URL,
   },
   {
-    id: 'img_aula_hiphop_kpop',
-    label: 'Aula Real: K-Pop & Hip-Hop Juvenil',
-    imageUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+    id: 'img_aula_capoeira_kids',
+    label: 'Infantil: Capoeira Kids (4–8 anos)',
+    imageUrl: AULA_CAPOEIRA_KIDS_IMAGE_URL,
   },
   {
-    id: 'img_aula_flex_contemp',
-    label: 'Aula Real: Flexibilidade & Contemporânea',
-    imageUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+    id: 'img_aula_kpop_teens',
+    label: 'Juvenil: K-Pop Teens (11–15 anos)',
+    imageUrl: AULA_KPOP_TEENS_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_hiphop_teens',
+    label: 'Juvenil: Hip-Hop Street (11–15 anos)',
+    imageUrl: AULA_HIPHOP_TEENS_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_capoeira_juvenil',
+    label: 'Juvenil: Capoeira Juvenil (9–15 anos)',
+    imageUrl: AULA_CAPOEIRA_JUVENIL_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_flexibilidade',
+    label: 'Adulto: Flexibilidade & Mobilidade',
+    imageUrl: AULA_FLEXIBILIDADE_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_contemporanea',
+    label: 'Adulto: Dança Contemporânea',
+    imageUrl: AULA_CONTEMPORANEA_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_high_heels',
+    label: 'Adulto: High Heels Dance',
+    imageUrl: AULA_HIGH_HEELS_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_condicionamento',
+    label: 'Adulto: Condicionamento Físico',
+    imageUrl: AULA_CONDICIONAMENTO_IMAGE_URL,
+  },
+  {
+    id: 'img_aula_capoeira_matinal',
+    label: 'Adulto: Capoeira Treino Matinal',
+    imageUrl: AULA_CAPOEIRA_MATINAL_IMAGE_URL,
   },
   {
     id: 'img_aula_kuduro',
-    label: 'Aula Real: Kuduro & Afrohouse',
+    label: 'Adulto: Kuduro & Afrohouse',
     imageUrl: AULA_KUDURO_IMAGE_URL,
   },
   {
-    id: 'img_aula_kizomba',
-    label: 'Aula Real: Kizomba & High Heels',
-    imageUrl: AULA_KIZOMBA_IMAGE_URL,
+    id: 'img_aula_capoeira_adulto',
+    label: 'Adulto: Roda & Capoeira Geral',
+    imageUrl: AULA_CAPOEIRA_ADULTO_IMAGE_URL,
   },
   {
-    id: 'img_capoeira_danca',
-    label: 'Estúdio Capoeira & Dança (Hero)',
-    imageUrl: HERO_IMAGE_URL,
+    id: 'img_aula_kizomba',
+    label: 'Adulto: Kizomba a Par',
+    imageUrl: AULA_KIZOMBA_IMAGE_URL,
   },
   {
     id: 'img_sapatilhas_treino',
@@ -96,13 +148,21 @@ export const SITE_MEDIA_GALLERY_PRESETS: {
   },
 ];
 
-export const EXCERTO_VIDEO_BALLET_URL = '/assets/videos/excerto_ballet_infantil.mp4';
-export const EXCERTO_VIDEO_CAPOEIRA_URL = '/assets/videos/excerto_capoeira_roda.mp4';
-export const EXCERTO_VIDEO_HIPHOP_KPOP_URL = '/assets/videos/excerto_hiphop_kpop.mp4';
-export const EXCERTO_VIDEO_FLEX_CONTEMP_URL =
-  '/assets/videos/excerto_flexibilidade_contemporanea.mp4';
+// 14 Vídeos Únicos de Excertos de Aulas (sem repetição entre planos)
+export const EXCERTO_VIDEO_BABY_BALLET_URL = '/assets/videos/excerto_baby_ballet.mp4';
+export const EXCERTO_VIDEO_BALLET_INFANTIL_URL = '/assets/videos/excerto_ballet_infantil.mp4';
+export const EXCERTO_VIDEO_CAPOEIRA_KIDS_URL = '/assets/videos/excerto_capoeira_kids.mp4';
+export const EXCERTO_VIDEO_KPOP_TEENS_URL = '/assets/videos/excerto_kpop_teens.mp4';
+export const EXCERTO_VIDEO_HIPHOP_TEENS_URL = '/assets/videos/excerto_hiphop_teens.mp4';
+export const EXCERTO_VIDEO_CAPOEIRA_JUVENIL_URL = '/assets/videos/excerto_capoeira_juvenil.mp4';
+export const EXCERTO_VIDEO_FLEXIBILIDADE_URL = '/assets/videos/excerto_flexibilidade.mp4';
+export const EXCERTO_VIDEO_CONTEMPORANEA_URL = '/assets/videos/excerto_contemporanea.mp4';
+export const EXCERTO_VIDEO_HIGH_HEELS_URL = '/assets/videos/excerto_high_heels.mp4';
+export const EXCERTO_VIDEO_CONDICIONAMENTO_URL = '/assets/videos/excerto_condicionamento.mp4';
+export const EXCERTO_VIDEO_CAPOEIRA_MATINAL_URL = '/assets/videos/excerto_capoeira_matinal.mp4';
 export const EXCERTO_VIDEO_KUDURO_URL = '/assets/videos/excerto_kuduro_afrohouse.mp4';
-export const EXCERTO_VIDEO_KIZOMBA_URL = '/assets/videos/excerto_kizomba_heels.mp4';
+export const EXCERTO_VIDEO_CAPOEIRA_ADULTO_URL = '/assets/videos/excerto_capoeira_adulto.mp4';
+export const EXCERTO_VIDEO_KIZOMBA_URL = '/assets/videos/excerto_kizomba.mp4';
 
 export const SITE_VIDEO_PRESETS: {
   id: string;
@@ -113,50 +173,114 @@ export const SITE_VIDEO_PRESETS: {
   posterUrl: string;
 }[] = [
   {
-    id: 'vid_excerto_ballet',
-    label: 'Excerto: Aula de Ballet Infantil',
+    id: 'vid_excerto_baby_ballet',
+    label: 'Infantil · Baby Ballet (3–5a)',
     durationLabel: '0:08',
-    excerptCaption: 'Postura na barra, equilíbrio e musicalidade acompanhados pela professora.',
-    videoUrl: EXCERTO_VIDEO_BALLET_URL,
-    posterUrl: AULA_BALLET_IMAGE_URL,
+    excerptCaption: 'Excerto da aula: roda lúdica de mãos dadas, pontas de pés e musicalidade na primeira infância.',
+    videoUrl: EXCERTO_VIDEO_BABY_BALLET_URL,
+    posterUrl: AULA_BABY_BALLET_IMAGE_URL,
   },
   {
-    id: 'vid_excerto_capoeira',
-    label: 'Excerto: Treino & Roda de Capoeira',
+    id: 'vid_excerto_ballet_infantil',
+    label: 'Infantil · Ballet (6–10a)',
     durationLabel: '0:08',
-    excerptCaption: 'Ginga, golpes de meia-lua, esquivas e roda ao som do berimbau ao vivo.',
-    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
-    posterUrl: AULA_CAPOEIRA_IMAGE_URL,
+    excerptCaption: 'Excerto da aula: alinhamento postural, posições de braços e correção individual com a professora.',
+    videoUrl: EXCERTO_VIDEO_BALLET_INFANTIL_URL,
+    posterUrl: AULA_BALLET_INFANTIL_IMAGE_URL,
   },
   {
-    id: 'vid_excerto_hiphop_kpop',
-    label: 'Excerto: Aula K-Pop & Hip-Hop Juvenil',
+    id: 'vid_excerto_capoeira_kids',
+    label: 'Infantil · Capoeira Kids (4–8a)',
     durationLabel: '0:08',
-    excerptCaption: 'Sequência coreográfica sincronizada em turma juvenil com ritmo e precisão.',
-    videoUrl: EXCERTO_VIDEO_HIPHOP_KPOP_URL,
-    posterUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+    excerptCaption: 'Excerto da aula: aú lúdico, ginga infantil e musicalidade ao som do berimbau.',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_KIDS_URL,
+    posterUrl: AULA_CAPOEIRA_KIDS_IMAGE_URL,
   },
   {
-    id: 'vid_excerto_flex_contemp',
-    label: 'Excerto: Flexibilidade & Contemporânea',
+    id: 'vid_excerto_kpop_teens',
+    label: 'Juvenil · K-Pop Teens (11–15a)',
     durationLabel: '0:08',
-    excerptCaption: 'Alongamento guiado, trabalho de solo, respiração e amplitude articular.',
-    videoUrl: EXCERTO_VIDEO_FLEX_CONTEMP_URL,
-    posterUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+    excerptCaption: 'Excerto da aula: coreografia K-Pop sincronizada em turma juvenil frente ao espelho.',
+    videoUrl: EXCERTO_VIDEO_KPOP_TEENS_URL,
+    posterUrl: AULA_KPOP_TEENS_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_hiphop_teens',
+    label: 'Juvenil · Hip-Hop Street (11–15a)',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: groove urbano, footwork e sequência de street dance para adolescentes.',
+    videoUrl: EXCERTO_VIDEO_HIPHOP_TEENS_URL,
+    posterUrl: AULA_HIPHOP_TEENS_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_capoeira_juvenil',
+    label: 'Juvenil · Capoeira (9–15a)',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: armada, esquiva baixa e jogo em dupla com disciplina juvenil.',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_JUVENIL_URL,
+    posterUrl: AULA_CAPOEIRA_JUVENIL_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_flexibilidade',
+    label: 'Adulto · Flexibilidade',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: abertura articular, alongamento guiado e respiração consciente.',
+    videoUrl: EXCERTO_VIDEO_FLEXIBILIDADE_URL,
+    posterUrl: AULA_FLEXIBILIDADE_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_contemporanea',
+    label: 'Adulto · Contemporânea',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: movimento fluido, giros expressivos e consciência corporal ao ritmo de percussão.',
+    videoUrl: EXCERTO_VIDEO_CONTEMPORANEA_URL,
+    posterUrl: AULA_CONTEMPORANEA_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_high_heels',
+    label: 'Adulto · High Heels Dance',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: caminhada em saltos, alinhamento corporal e coreografia sincronizada ao espelho.',
+    videoUrl: EXCERTO_VIDEO_HIGH_HEELS_URL,
+    posterUrl: AULA_HIGH_HEELS_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_condicionamento',
+    label: 'Adulto · Condicionamento',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: circuito funcional de agachamentos, passadas e força de core com treinador.',
+    videoUrl: EXCERTO_VIDEO_CONDICIONAMENTO_URL,
+    posterUrl: AULA_CONDICIONAMENTO_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_capoeira_matinal',
+    label: 'Adulto · Capoeira Matinal',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: treino técnico matinal com saltos, reflexos e sequência de golpes em estúdio.',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_MATINAL_URL,
+    posterUrl: AULA_CAPOEIRA_MATINAL_IMAGE_URL,
   },
   {
     id: 'vid_excerto_kuduro',
-    label: 'Excerto: Aula de Kuduro & Afrohouse',
+    label: 'Adulto · Kuduro & Afrohouse',
     durationLabel: '0:08',
-    excerptCaption: 'Energia de estúdio, footwork rápido e coreografia coletiva angolana.',
+    excerptCaption: 'Excerto da aula: energia de estúdio, footwork rápido e coreografia coletiva angolana.',
     videoUrl: EXCERTO_VIDEO_KUDURO_URL,
     posterUrl: AULA_KUDURO_IMAGE_URL,
   },
   {
-    id: 'vid_excerto_kizomba',
-    label: 'Excerto: Aula de Kizomba & Dança a Par',
+    id: 'vid_excerto_capoeira_adulto',
+    label: 'Adulto · Capoeira Geral / Roda',
     durationLabel: '0:08',
-    excerptCaption: 'Condução suave, musicalidade angolana e conexão a par em ambiente intimista.',
+    excerptCaption: 'Excerto da aula: roda tradicional com berimbau, pandeiro, atabaque e jogo fluido entre alunos.',
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_ADULTO_URL,
+    posterUrl: AULA_CAPOEIRA_ADULTO_IMAGE_URL,
+  },
+  {
+    id: 'vid_excerto_kizomba',
+    label: 'Adulto · Kizomba a Par',
+    durationLabel: '0:08',
+    excerptCaption: 'Excerto da aula: condução suave, musicalidade angolana e conexão a par em ambiente acolhedor.',
     videoUrl: EXCERTO_VIDEO_KIZOMBA_URL,
     posterUrl: AULA_KIZOMBA_IMAGE_URL,
   },
@@ -541,9 +665,9 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Turma 1 (Seg/Qui 08:00) ou Turma 2 (Qua 08:00 / Sáb 07:00)',
     description:
       'Prática consciente de amplitude articular, respiração e alongamento ativo para descomprimir o corpo e restaurar a postura.',
-    imageUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+    imageUrl: AULA_FLEXIBILIDADE_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_FLEX_CONTEMP_URL,
+    videoUrl: EXCERTO_VIDEO_FLEXIBILIDADE_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
       'Excerto da aula: abertura de anca, respiração e mobilidade assistida pela instrutora.',
@@ -566,12 +690,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Segundas e Quintas (09:15 – 10:15)',
     description:
       'Movimento orgânico, respiração e presença mental através da técnica contemporânea e expressão corporal.',
-    imageUrl: AULA_FLEX_CONTEMP_IMAGE_URL,
+    imageUrl: AULA_CONTEMPORANEA_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_FLEX_CONTEMP_URL,
+    videoUrl: EXCERTO_VIDEO_CONTEMPORANEA_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: trabalho de solo, fluidez corporal e transições em estúdio.',
+      'Excerto da aula: movimento fluido, giros expressivos e consciência corporal ao ritmo de percussão.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -591,12 +715,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '30 000 AKZ / mês · Segundas e Quintas (15:15 – 16:15)',
     description:
       'Despertar corporal lúdico, coordenação motora, postura saudável e criatividade para a primeira infância.',
-    imageUrl: AULA_BALLET_IMAGE_URL,
+    imageUrl: AULA_BABY_BALLET_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_BALLET_URL,
+    videoUrl: EXCERTO_VIDEO_BABY_BALLET_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: equilíbrio lúdico, passos iniciais e expressão musical infantil.',
+      'Excerto da aula: roda lúdica de mãos dadas, pontas de pés e musicalidade na primeira infância.',
     stockStatus: 'Turma Infantil',
   },
   {
@@ -616,12 +740,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '30 000 AKZ / mês · Turma 1 (Seg/Qui 16:30) ou Turma 2 (Qua 15:15 / Sáb 10:20)',
     description:
       'Educação postural, concentração, graça e disciplina positiva através do ballet clássico dos 6 aos 10 anos.',
-    imageUrl: AULA_BALLET_IMAGE_URL,
+    imageUrl: AULA_BALLET_INFANTIL_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_BALLET_URL,
+    videoUrl: EXCERTO_VIDEO_BALLET_INFANTIL_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: alinhamento postural, posições de braços e correção individual.',
+      'Excerto da aula: alinhamento postural, posições de braços e correção individual com a professora.',
     stockStatus: 'Turma 1 Lotada (10/10) · Vagas Turma 2',
   },
   {
@@ -641,12 +765,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Turma 1 (Seg/Qui 17:50) ou Turma 2 (Qua 17:50 / Sáb 11:30)',
     description:
       'Vida ativa longe dos ecrãs: coordenação rítmica, espírito de equipa e vitalidade para adolescentes.',
-    imageUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+    imageUrl: AULA_KPOP_TEENS_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_HIPHOP_KPOP_URL,
+    videoUrl: EXCERTO_VIDEO_KPOP_TEENS_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: coreografia K-Pop sincronizada em turma juvenil no espelho.',
+      'Excerto da aula: coreografia K-Pop sincronizada em turma juvenil frente ao espelho.',
     stockStatus: 'Turma 1 Lotada (10/10) · Vagas Turma 2',
   },
   {
@@ -666,12 +790,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Segundas e Quintas (19:00 – 20:00)',
     description:
       'Cultura urbana saudável, agilidade física, criatividade e bem-estar mental para jovens.',
-    imageUrl: AULA_HIPHOP_KPOP_IMAGE_URL,
+    imageUrl: AULA_HIPHOP_TEENS_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_HIPHOP_KPOP_URL,
+    videoUrl: EXCERTO_VIDEO_HIPHOP_TEENS_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: groove urbano, saltos e sequência rítmica guiada pelo professor.',
+      'Excerto da aula: groove urbano, footwork e sequência de street dance para adolescentes.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -691,12 +815,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Turma 1 (Seg/Qui 20:10) ou Turma 2 (Qua 19:00 / Sáb 08:00)',
     description:
       'Empoderamento pessoal, equilíbrio postural, tonificação muscular e expressão confiante.',
-    imageUrl: AULA_KIZOMBA_IMAGE_URL,
+    imageUrl: AULA_HIGH_HEELS_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_KIZOMBA_URL,
+    videoUrl: EXCERTO_VIDEO_HIGH_HEELS_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: postura em salto, presença cénica e fluidez em estúdio noturno.',
+      'Excerto da aula: caminhada em saltos, alinhamento corporal e coreografia sincronizada ao espelho.',
     stockStatus: 'Turmas 1 e 2',
   },
   {
@@ -716,12 +840,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (Manhã 08:00 ou Noite 20:10)',
     description:
       'Treino funcional metabólico para vitalidade diária, força muscular, clareza mental e prevenção de lesões.',
-    imageUrl: AULA_KUDURO_IMAGE_URL,
+    imageUrl: AULA_CONDICIONAMENTO_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_KUDURO_URL,
+    videoUrl: EXCERTO_VIDEO_CONDICIONAMENTO_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: circuito cardio-funcional em grupo com alto ritmo e energia.',
+      'Excerto da aula: circuito funcional de agachamentos, passadas e força de core com treinador.',
     stockStatus: 'Manhã e Noite',
   },
   {
@@ -741,12 +865,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (09:15 – 10:15)',
     description:
       'Despertar ativo de corpo e mente através da ginga, mobilidade dinâmica, reflexos e musicalidade.',
-    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_MATINAL_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_MATINAL_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: treino técnico de ginga, meia-lua e esquivas em roda matinal.',
+      'Excerto da aula: treino técnico matinal com saltos, reflexos e sequência de golpes em estúdio.',
     stockStatus: 'Vagas Abertas',
   },
   {
@@ -766,12 +890,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (15:15 – 16:15)',
     description:
       'Desenvolvimento integral infantil unindo movimento acrobático seguro, instrumentos e valores de equipa.',
-    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_KIDS_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_KIDS_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: roda interativa, ritmo de berimbau e coordenação lúdica.',
+      'Excerto da aula: aú lúdico, ginga infantil e musicalidade ao som do berimbau.',
     stockStatus: 'Relatório Parental Incluído',
   },
   {
@@ -791,12 +915,12 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (16:30 – 17:30)',
     description:
       'Saúde física e emocional para jovens dos 9 aos 15 anos através da arte marcial, música e disciplina.',
-    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_JUVENIL_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_JUVENIL_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
-      'Excerto da aula: jogo técnico em roda, reflexos e musicalidade juvenil.',
+      'Excerto da aula: armada, esquiva baixa e jogo em dupla com disciplina juvenil.',
     stockStatus: 'Relatório Parental Incluído',
   },
   {
@@ -841,9 +965,9 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     billingCycle: '25 000 AKZ / mês · Terças e Sextas (19:00 – 20:00) + Roda Sábado',
     description:
       'Prática holística que integra condicionamento físico, destreza mental, música ao vivo e filosofia de vida.',
-    imageUrl: AULA_CAPOEIRA_IMAGE_URL,
+    imageUrl: AULA_CAPOEIRA_ADULTO_IMAGE_URL,
     mediaType: 'video',
-    videoUrl: EXCERTO_VIDEO_CAPOEIRA_URL,
+    videoUrl: EXCERTO_VIDEO_CAPOEIRA_ADULTO_URL,
     videoDurationLabel: '0:08',
     videoExcerptCaption:
       'Excerto da aula: roda tradicional com berimbau, atabaque e jogo fluido entre alunos.',

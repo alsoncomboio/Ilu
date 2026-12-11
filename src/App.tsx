@@ -262,21 +262,30 @@ export default function App() {
             const seedMatch = seedById.get(item.id);
             if (seedMatch && item.category === 'mensalidades') {
               const refreshed: ProductItem = { ...item };
-              const hasLegacyGenericVideo =
+              const isSupersededSeedVideo =
                 !item.videoUrl ||
-                item.videoUrl.startsWith('/assets/videos/plano_');
+                item.videoUrl.startsWith('/assets/videos/plano_') ||
+                item.videoUrl === '/assets/videos/excerto_capoeira_roda.mp4' ||
+                item.videoUrl === '/assets/videos/excerto_hiphop_kpop.mp4' ||
+                item.videoUrl === '/assets/videos/excerto_flexibilidade_contemporanea.mp4' ||
+                item.videoUrl === '/assets/videos/excerto_kizomba_heels.mp4' ||
+                (item.id === 'srv_03_baby_ballet' &&
+                  item.videoUrl === '/assets/videos/excerto_ballet_infantil.mp4') ||
+                (item.id === 'srv_08_condicionamento' &&
+                  item.videoUrl === '/assets/videos/excerto_kuduro_afrohouse.mp4');
               if (
-                (item.mediaType === undefined || hasLegacyGenericVideo) &&
+                (item.mediaType === undefined || isSupersededSeedVideo) &&
                 seedMatch.videoUrl
               ) {
                 refreshed.mediaType = seedMatch.mediaType;
                 refreshed.videoUrl = seedMatch.videoUrl;
                 refreshed.videoDurationLabel = seedMatch.videoDurationLabel;
-              }
-              if (!item.videoExcerptCaption && seedMatch.videoExcerptCaption) {
+                refreshed.videoExcerptCaption = seedMatch.videoExcerptCaption;
+              } else if (!item.videoExcerptCaption && seedMatch.videoExcerptCaption) {
                 refreshed.videoExcerptCaption = seedMatch.videoExcerptCaption;
               }
               if (
+                isSupersededSeedVideo ||
                 item.imageUrl.includes('product_sapatilhas_treino') ||
                 item.imageUrl.includes('product_berimbau_pandeiro') ||
                 item.imageUrl.includes('hero_capoeira_danca')

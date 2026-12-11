@@ -1844,11 +1844,21 @@ test('SEO Metadata & Schema.org JSON-LD: Generates branded titles, descriptions,
   assert.equal(adminSeo.robots, 'noindex, nofollow');
 });
 
-test('Class Plan Excerpt Videos: Resolves native MP4/YouTube Shorts/Vimeo safely, uses authentic class-action excerpts on all 14 plans, and supports CMS editing', () => {
-  // 1. All 14 seeded class plans (mensalidades) ship with authentic class-excerpt videos & class-action posters
+test('Class Plan Excerpt Videos: Zero repeated visuals across all 14 plans, age/modality-accurate framing (Infantil, Juvenil, High Heels), and CMS editing', () => {
+  // 1. All 14 seeded class plans (mensalidades) ship with 14 unique class-excerpt videos & 14 unique class-action posters
   const mensalidades = CATALOG_PRODUCTS.filter((p) => p.category === 'mensalidades');
   assert.equal(mensalidades.length, 14);
-  assert.ok(SITE_VIDEO_PRESETS.length >= 6);
+  assert.ok(SITE_VIDEO_PRESETS.length >= 14);
+  assert.equal(
+    new Set(mensalidades.map((p) => p.imageUrl)).size,
+    14,
+    'Every class plan must have a unique poster image with zero repetition'
+  );
+  assert.equal(
+    new Set(mensalidades.map((p) => p.videoUrl)).size,
+    14,
+    'Every class plan must have a unique excerpt video with zero repetition'
+  );
   for (const plan of mensalidades) {
     assert.equal(hasActivePlanVideo(plan), true, `Expected class excerpt video active on ${plan.id}`);
     assert.match(plan.videoUrl || '', /^\/assets\/videos\/excerto_.*\.mp4$/, `Expected class excerpt MP4 on ${plan.id}`);
@@ -1859,6 +1869,13 @@ test('Class Plan Excerpt Videos: Resolves native MP4/YouTube Shorts/Vimeo safely
     assert.equal(resolved.kind, 'native');
     assert.equal(resolved.isValid, true);
   }
+  const highHeels = mensalidades.find((p) => p.id === 'srv_07_high_heels')!;
+  assert.match(highHeels.imageUrl, /aula_high_heels_adulto/);
+  assert.equal(highHeels.videoUrl, '/assets/videos/excerto_high_heels.mp4');
+  const capKids = mensalidades.find((p) => p.id === 'srv_10_capoeira_kids')!;
+  assert.match(capKids.imageUrl, /aula_capoeira_kids_4a8/);
+  const capJuv = mensalidades.find((p) => p.id === 'srv_11_capoeira_juvenil')!;
+  assert.match(capJuv.imageUrl, /aula_capoeira_juvenil_9a15/);
 
   // 2. YouTube Shorts, standard YouTube, and Vimeo URLs resolve to clean autoplay-muted embed URLs
   const ytShort = resolvePlanVideoMedia('https://www.youtube.com/shorts/dQw4w9WgXcQ');

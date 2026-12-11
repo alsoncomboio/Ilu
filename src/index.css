@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  /* Identidade Visual Ilu Academy: Azul Acinzentado (Steel / Slate Blue) */
+  --color-amber-50: #f2f6fa;
+  --color-amber-100: #e3ecf4;
+  --color-amber-200: #c7d9e8;
+  --color-amber-300: #a2bfd6;
+  --color-amber-400: #7b9fb9;
+  --color-amber-500: #5b82a0;
+  --color-amber-600: #476b87;
+  --color-amber-700: #38566e;
+  --color-amber-800: #2d4559;
+  --color-amber-900: #243848;
+  --color-amber-950: #16232e;
+
+  /* Neutros Estruturais Arrefecidos (Cinza Azulado / Ardósia) */
+  --color-stone-50: #f5f7fa;
+  --color-stone-100: #ebf0f5;
+  --color-stone-200: #d9e2ec;
+  --color-stone-300: #bcccdc;
+  --color-stone-400: #8da2b8;
+  --color-stone-500: #627890;
+  --color-stone-600: #485b70;
+  --color-stone-700: #334354;
+  --color-stone-800: #212d3b;
+  --color-stone-900: #151e29;
+  --color-stone-950: #0c1219;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F5F7FA;
+    color: #151E29;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}

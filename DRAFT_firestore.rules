@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Phase 3: Hardened Global Primitives (Frontoffice vs Backoffice RBAC)
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Tier 1 Backoffice: Administrador (Acesso Total: Finanças, RH, ERP Calungasoft & Acessos)
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'alsoncomboio@gmail.com'
+      );
+    }
+
+    // Tier 2 Backoffice: Colaborador (Acesso Operacional: Aulas, Presenças & Reconciliação Secretaria)
+    function isCollaborator() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/collaborators/$(request.auth.uid)) ||
+        request.auth.token.email == 'mestre.kalunga@ginga.ao' ||
+        request.auth.token.email == 'secretaria@ginga.ao'
+      );
+    }
+
+    function isBackofficeStaff() {
+      return isAdmin() || isCollaborator();
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'studentCode', 'graduationCord', 'modality', 'tuitionStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'studentCode', 'graduationCord', 'modality', 'tuitionStatus', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
+        data.studentCode is string && data.studentCode.size() >= 4 && data.studentCode.size() <= 40 && data.studentCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.graduationCord is string && data.graduationCord.size() >= 2 && data.graduationCord.size() <= 80 &&
+        data.modality is string && data.modality.size() <= 60 &&
+        data.modality in ['Capoeira Regional', 'Capoeira Angola', 'Dança Afro-Contemporânea', 'Semba & Kizomba', 'Acrobacia & Maculelê', 'Pacote Completo'] &&
+        data.tuitionStatus is string && data.tuitionStatus.size() <= 20 &&
+        data.tuitionStatus in ['regular', 'pendente', 'atrasado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'parentEmail', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'parentEmail', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30 &&
+        data.parentEmail is string && data.parentEmail.size() >= 3 && data.parentEmail.size() <= 150 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data, orderId) {
+      return data.keys().hasAll(['orderId', 'userId', 'customerName', 'itemsSummary', 'totalKwanza', 'multicaixaEntity', 'multicaixaReference', 'status', 'erpInvoiceRef', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orderId', 'userId', 'customerName', 'itemsSummary', 'totalKwanza', 'multicaixaEntity', 'multicaixaReference', 'status', 'erpInvoiceRef', 'createdAt', 'updatedAt']) &&
+        data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 && data.orderId == orderId &&
+        isValidId(data.userId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        data.itemsSummary is string && data.itemsSummary.size() >= 2 && data.itemsSummary.size() <= 500 &&
+        data.totalKwanza is number && data.totalKwanza >= 500 && data.totalKwanza <= 10000000 &&
+        data.multicaixaEntity is string && data.multicaixaEntity.size() >= 5 && data.multicaixaEntity.size() <= 10 &&
+        data.multicaixaReference is string && data.multicaixaReference.size() >= 9 && data.multicaixaReference.size() <= 15 &&
+        data.status is string && data.status.size() <= 30 &&
+        data.status in ['aguardando_pagamento', 'pago', 'cancelado'] &&
+        data.erpInvoiceRef is string && data.erpInvoiceRef.size() >= 2 && data.erpInvoiceRef.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClassBooking(data, bookingId) {
+      return data.keys().hasAll(['bookingId', 'userId', 'studentName', 'classId', 'classTitle', 'instructorName', 'scheduleLabel', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['bookingId', 'userId', 'studentName', 'classId', 'classTitle', 'instructorName', 'scheduleLabel', 'status', 'createdAt', 'updatedAt']) &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 && data.bookingId == bookingId &&
+        isValidId(data.userId) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        isValidId(data.classId) &&
+        data.classTitle is string && data.classTitle.size() >= 2 && data.classTitle.size() <= 120 &&
+        data.instructorName is string && data.instructorName.size() >= 2 && data.instructorName.size() <= 100 &&
+        data.scheduleLabel is string && data.scheduleLabel.size() >= 2 && data.scheduleLabel.size() <= 80 &&
+        data.status is string && data.status.size() <= 20 &&
+        data.status in ['confirmado', 'presente', 'cancelado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidErpSyncLog(data, logId) {
+      return data.keys().hasAll(['logId', 'adminUid', 'syncType', 'recordsSynced', 'totalAmountKwanza', 'calungaEndpoint', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'adminUid', 'syncType', 'recordsSynced', 'totalAmountKwanza', 'calungaEndpoint', 'status', 'createdAt']) &&
+        data.logId is string && data.logId.size() >= 1 && data.logId.size() <= 128 && data.logId == logId &&
+        isValidId(data.adminUid) &&
+        data.syncType is string && data.syncType.size() <= 40 &&
+        data.syncType in ['facturacao_multicaixa', 'folha_professores', 'mensalidades_completo'] &&
+        data.recordsSynced is number && data.recordsSynced >= 0 && data.recordsSynced <= 100000 &&
+        data.totalAmountKwanza is number && data.totalAmountKwanza >= 0 && data.totalAmountKwanza <= 1000000000 &&
+        data.calungaEndpoint is string && data.calungaEndpoint.size() >= 4 && data.calungaEndpoint.size() <= 120 &&
+        data.status is string && data.status.size() <= 20 &&
+        data.status in ['sincronizado', 'falha'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == adminId &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCollaboratorRecord(data, collabId) {
+      return data.keys().hasAll(['uid', 'roleScope', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'roleScope', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == collabId &&
+        data.roleScope is string && data.roleScope.size() <= 40 &&
+        data.roleScope in ['pedagogico_aulas', 'secretaria_atendimento'] &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. User Profiles (/users/{userId})
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isBackofficeStaff());
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().tuitionStatus == 'regular' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().studentCode == existing().studentCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isCollaborator() && incoming().diff(existing()).affectedKeys().hasOnly(['graduationCord', 'modality', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'modality', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // 2. Isolated User PII (/users/{userId}/private/{docId}) - Master Gate enforced (Admin & Owner only)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+        allow list: if false;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == userId && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'parentEmail', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // 3. E-Commerce & Multicaixa Orders (/orders/{orderId})
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (existing().userId == request.auth.uid || isBackofficeStaff());
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'aguardando_pagamento' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().userId == existing().userId &&
+        incoming().totalKwanza == existing().totalKwanza &&
+        incoming().multicaixaEntity == existing().multicaixaEntity &&
+        incoming().multicaixaReference == existing().multicaixaReference &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isCollaborator() &&
+            existing().status == 'aguardando_pagamento' &&
+            incoming().status == 'pago' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'aguardando_pagamento' &&
+            incoming().status == 'cancelado' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // 4. Class Bookings (/bookings/{bookingId})
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && (existing().userId == request.auth.uid || isBackofficeStaff());
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidClassBooking(incoming(), bookingId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'confirmado' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(bookingId) &&
+        isValidClassBooking(incoming(), bookingId) &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().userId == existing().userId &&
+        incoming().classId == existing().classId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isCollaborator() &&
+            existing().status == 'confirmado' &&
+            incoming().status == 'presente' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'confirmado' &&
+            incoming().status == 'cancelado' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // 5. Calungasoft ERP Synchronization Logs (/erpSyncLogs/{logId}) - Strictly Restricted to Admin
+    match /erpSyncLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isVerifiedUser() && existing().adminUid == request.auth.uid && request.auth.token.email == 'alsoncomboio@gmail.com';
+
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidErpSyncLog(incoming(), logId) &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update, delete: if false;
+    }
+
+    // 6. Trusted Administrators Collection (/admins/{adminId})
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming(), adminId) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update, delete: if false;
+    }
+
+    // 7. Trusted Collaborators Collection (/collaborators/{collabId}) - Backoffice Operational Tier
+    match /collaborators/{collabId} {
+      allow get: if isValidId(collabId) && (isOwner(collabId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(collabId) &&
+        isValidCollaboratorRecord(incoming(), collabId) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(collabId) && isAdmin();
+    }
+  }
+}

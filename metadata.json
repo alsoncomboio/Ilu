@@ -1,0 +1,6 @@
+{
+  "name": "Ginga & Ritmo — Academia de Dança e Capoeira",
+  "description": "Plataforma e-commerce, gestão de mensalidades por Referência Multicaixa, agendamento de aulas, área do aluno com cartão QR Code e backoffice financeiro com conector ERP aberto.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

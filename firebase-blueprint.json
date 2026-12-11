@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public and academic profile of a student or instructor in the Dance and Capoeira Academy.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full name or Capoeira apelido of the student.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "studentCode": {
+          "type": "string",
+          "description": "Unique academy student card code for QR verification.",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "graduationCord": {
+          "type": "string",
+          "description": "Current Capoeira corda or Dance level.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "modality": {
+          "type": "string",
+          "description": "Primary enrolled modality.",
+          "enum": ["Capoeira Regional", "Capoeira Angola", "Dança Afro-Contemporânea", "Semba & Kizomba", "Acrobacia & Maculelê", "Pacote Completo"]
+        },
+        "tuitionStatus": {
+          "type": "string",
+          "description": "Current monthly tuition status.",
+          "enum": ["regular", "pendente", "atrasado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile update."
+        }
+      },
+      "required": ["uid", "displayName", "studentCode", "graduationCord", "modality", "tuitionStatus", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact and guardian details for a student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Student email address.",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "description": "Student or guardian WhatsApp phone number.",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "parentEmail": {
+          "type": "string",
+          "description": "Parent or guardian email for automated monthly attendance reports.",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "email", "phone", "parentEmail", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "E-commerce order for tuitions, custom uniforms, or training equipment paid via Multicaixa Reference.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Unique order identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the student who placed the order.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Name of the customer.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Formatted summary of purchased items and customisations.",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "totalKwanza": {
+          "type": "number",
+          "description": "Total order amount in AOA (Kwanzas)."
+        },
+        "multicaixaEntity": {
+          "type": "string",
+          "description": "5-digit Multicaixa entity code.",
+          "minLength": 5,
+          "maxLength": 10
+        },
+        "multicaixaReference": {
+          "type": "string",
+          "description": "9-digit Multicaixa payment reference.",
+          "minLength": 9,
+          "maxLength": 15
+        },
+        "status": {
+          "type": "string",
+          "description": "Order payment status.",
+          "enum": ["aguardando_pagamento", "pago", "cancelado"]
+        },
+        "erpInvoiceRef": {
+          "type": "string",
+          "description": "Calungasoft ERP invoice reference code.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": ["orderId", "userId", "customerName", "itemsSummary", "totalKwanza", "multicaixaEntity", "multicaixaReference", "status", "erpInvoiceRef", "createdAt", "updatedAt"]
+    },
+    "ClassBooking": {
+      "title": "ClassBooking",
+      "description": "Student booking for a scheduled Dance or Capoeira class.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "description": "Unique booking identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Student UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "classId": {
+          "type": "string",
+          "description": "Identifier of the scheduled class session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classTitle": {
+          "type": "string",
+          "description": "Name of the class session.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "instructorName": {
+          "type": "string",
+          "description": "Name of the Mestre or Professor.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "scheduleLabel": {
+          "type": "string",
+          "description": "Day and time slot of the class.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "description": "Booking status.",
+          "enum": ["confirmado", "presente", "cancelado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": ["bookingId", "userId", "studentName", "classId", "classTitle", "instructorName", "scheduleLabel", "status", "createdAt", "updatedAt"]
+    },
+    "ErpSyncLog": {
+      "title": "ErpSyncLog",
+      "description": "Audit log of real-time financial and teacher payroll synchronizations with Calungasoft ERP.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "description": "Unique sync log ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adminUid": {
+          "type": "string",
+          "description": "UID of the administrator who triggered the sync.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncType": {
+          "type": "string",
+          "description": "Scope of synchronization with the configured external ERP.",
+          "enum": ["facturacao_multicaixa", "folha_professores", "mensalidades_completo", "campanhas_precos"]
+        },
+        "recordsSynced": {
+          "type": "number",
+          "description": "Number of financial records synchronized."
+        },
+        "totalAmountKwanza": {
+          "type": "number",
+          "description": "Total volume in AOA synchronized."
+        },
+        "calungaEndpoint": {
+          "type": "string",
+          "description": "API endpoint path invoked.",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "description": "Outcome of the ERP synchronization.",
+          "enum": ["sincronizado", "falha"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of sync event."
+        }
+      },
+      "required": ["logId", "adminUid", "syncType", "recordsSynced", "totalAmountKwanza", "calungaEndpoint", "status", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator registry document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "CollaboratorRecord": {
+      "title": "CollaboratorRecord",
+      "description": "Trusted collaborator (Mestre, Professor, or Secretariat staff) registry document with operational backoffice access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Collaborator UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roleScope": {
+          "type": "string",
+          "description": "Operational scope inside the Backoffice.",
+          "enum": ["pedagogico_aulas", "secretaria_atendimento"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["uid", "roleScope", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Academic student profile restricted to the student owner and academy backoffice staff."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": "UserPrivateInfo",
+      "description": "Isolated PII contact and parent report settings strictly restricted to the student owner and academy admins."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "E-commerce Multicaixa reference orders for tuitions, uniforms, and gear."
+    },
+    "/bookings/{bookingId}": {
+      "schema": "ClassBooking",
+      "description": "Class reservations for Capoeira and Dance sessions."
+    },
+    "/erpSyncLogs/{logId}": {
+      "schema": "ErpSyncLog",
+      "description": "Admin-only Calungasoft ERP API synchronization logs."
+    },
+    "/admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Trusted administrator lookup collection."
+    },
+    "/collaborators/{collabId}": {
+      "schema": "CollaboratorRecord",
+      "description": "Trusted collaborator lookup collection for operational backoffice access."
+    }
+  }
+}

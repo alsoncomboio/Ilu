@@ -71,6 +71,8 @@ export const STORE_ARTICLE_SPECIALTIES: StoreSpecialtyOption[] = [
   },
 ];
 
+export const MAX_PRODUCT_IMAGES = 5;
+
 export interface ProductItem {
   id: string;
   codeNumber?: number;
@@ -84,6 +86,7 @@ export interface ProductItem {
   billingCycle?: string;
   description: string;
   imageUrl: string;
+  imageUrls?: string[];
   stockStatus: string;
   customizable?: boolean;
   sizes?: string[];
@@ -96,6 +99,121 @@ export interface ProductItem {
   serviceClassification?: ServiceClassification;
   seasonalPeriodLabel?: string;
   seasonalAllowedMonths?: number[];
+}
+
+export function getProductGalleryImages(
+  product: Pick<ProductItem, 'imageUrl' | 'imageUrls'>
+): string[] {
+  const rawList =
+    Array.isArray(product.imageUrls) && product.imageUrls.length > 0
+      ? product.imageUrls
+      : [product.imageUrl];
+  const cleaned = rawList
+    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+    .filter((u) => u.length > 0)
+    .slice(0, MAX_PRODUCT_IMAGES);
+
+  if (cleaned.length > 0) {
+    return cleaned;
+  }
+  const fallback = (product.imageUrl || '').trim();
+  return fallback ? [fallback] : [];
+}
+
+export function addProductImage(
+  currentImages: string[],
+  newImageUrl: string
+): { ok: boolean; images: string[]; error?: string } {
+  const normalizedCurrent = currentImages
+    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+    .filter((u) => u.length > 0)
+    .slice(0, MAX_PRODUCT_IMAGES);
+
+  const cleanNew = (newImageUrl || '').trim();
+  if (!cleanNew) {
+    return {
+      ok: false,
+      images: normalizedCurrent,
+      error: 'Introduza um URL válido ou carregue uma fotografia antes de adicionar.',
+    };
+  }
+
+  if (normalizedCurrent.length >= MAX_PRODUCT_IMAGES) {
+    return {
+      ok: false,
+      images: normalizedCurrent,
+      error: `Limite máximo atingido: cada artigo suporta até ${MAX_PRODUCT_IMAGES} imagens.`,
+    };
+  }
+
+  return {
+    ok: true,
+    images: [...normalizedCurrent, cleanNew],
+  };
+}
+
+export function updateProductImageAt(
+  currentImages: string[],
+  index: number,
+  nextUrl: string
+): string[] {
+  const normalized = currentImages.slice(0, MAX_PRODUCT_IMAGES);
+  if (index < 0 || index >= normalized.length) {
+    return normalized;
+  }
+  const clean = (nextUrl || '').trim();
+  if (!clean) {
+    return normalized;
+  }
+  return normalized.map((img, i) => (i === index ? clean : img));
+}
+
+export function removeProductImageAt(
+  currentImages: string[],
+  index: number
+): { ok: boolean; images: string[]; error?: string } {
+  const normalized = currentImages
+    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+    .filter((u) => u.length > 0)
+    .slice(0, MAX_PRODUCT_IMAGES);
+
+  if (normalized.length <= 1) {
+    return {
+      ok: false,
+      images: normalized,
+      error: 'O artigo deve manter pelo menos 1 imagem principal.',
+    };
+  }
+
+  if (index < 0 || index >= normalized.length) {
+    return {
+      ok: false,
+      images: normalized,
+      error: 'Índice de imagem inválido.',
+    };
+  }
+
+  return {
+    ok: true,
+    images: normalized.filter((_, i) => i !== index),
+  };
+}
+
+export function setPrimaryProductImage(
+  currentImages: string[],
+  index: number
+): string[] {
+  const normalized = currentImages
+    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+    .filter((u) => u.length > 0)
+    .slice(0, MAX_PRODUCT_IMAGES);
+
+  if (index <= 0 || index >= normalized.length) {
+    return normalized;
+  }
+
+  const chosen = normalized[index]!;
+  return [chosen, ...normalized.filter((_, i) => i !== index)];
 }
 
 export function inferArticleSpecialty(product: ProductItem): StoreArticleSpecialty {
@@ -743,6 +861,16 @@ export interface InstitutionalPartnerProfile {
   email: string;
 }
 
+export const ANGOLA_DATA_PROTECTION_LAW_REF =
+  'Lei n.º 22/11, de 17 de Junho (Lei da Proteção de Dados Pessoais de Angola — APD)';
+
+export interface LegalConsentRecord {
+  acceptedDataProtectionPolicy: boolean;
+  authorizedImageUsage: boolean;
+  acceptedAtIso: string;
+  legalFrameworkRef: string;
+}
+
 export interface UserSessionAccount {
   uid: string;
   email: string;
@@ -755,6 +883,7 @@ export interface UserSessionAccount {
   socialHandle?: string;
   accountType?: 'particular' | 'institucional';
   institutionalProfile?: InstitutionalPartnerProfile;
+  legalConsents?: LegalConsentRecord;
 }
 
 export const ANGOLA_PROVINCES = [
@@ -1307,6 +1436,68 @@ export function buildWhatsAppExternalUrl(
   return null;
 }
 
+export type SocialNetworkKey =
+  | 'instagram'
+  | 'facebook'
+  | 'tiktok'
+  | 'youtube'
+  | 'linkedin';
+
+export function buildSocialProfileExternalUrl(
+  network: SocialNetworkKey,
+  rawInput?: string | null
+): string | null {
+  if (!rawInput) return null;
+  const trimmed = rawInput.trim();
+  if (!trimmed) return null;
+
+  // Reject unsafe protocols immediately
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) {
+    return null;
+  }
+
+  // Already a full http/https URL
+  if (/^https?:\/\//i.test(trimmed)) {
+    return normalizeSafeExternalUrl(trimmed);
+  }
+
+  // Domain without scheme (e.g. www.instagram.com/ilu.academy or instagram.com/ilu)
+  if (
+    /^(www\.)?(instagram\.com|facebook\.com|fb\.com|tiktok\.com|youtube\.com|youtu\.be|linkedin\.com)\//i.test(
+      trimmed
+    )
+  ) {
+    return normalizeSafeExternalUrl(`https://${trimmed}`);
+  }
+
+  // Plain handle or page name (e.g. @ilu.academy.ao or ilu.academy.ao)
+  const cleanHandle = trimmed.replace(/^@+/, '').replace(/^\/+/, '').replace(/\s+/g, '');
+  if (!cleanHandle) return null;
+
+  switch (network) {
+    case 'instagram':
+      return normalizeSafeExternalUrl(`https://www.instagram.com/${cleanHandle}`);
+    case 'facebook':
+      return normalizeSafeExternalUrl(`https://www.facebook.com/${cleanHandle}`);
+    case 'tiktok':
+      return normalizeSafeExternalUrl(`https://www.tiktok.com/@${cleanHandle}`);
+    case 'youtube':
+      if (/^(c|channel|user)\//i.test(cleanHandle)) {
+        return normalizeSafeExternalUrl(`https://www.youtube.com/${cleanHandle}`);
+      }
+      return normalizeSafeExternalUrl(`https://www.youtube.com/@${cleanHandle}`);
+    case 'linkedin':
+      if (/^(company|in|school)\//i.test(cleanHandle)) {
+        return normalizeSafeExternalUrl(`https://www.linkedin.com/${cleanHandle}`);
+      }
+      return normalizeSafeExternalUrl(
+        `https://www.linkedin.com/company/${cleanHandle}`
+      );
+    default:
+      return null;
+  }
+}
+
 export interface CollaboratorPermissions {
   canManageSiteContent: boolean;
   canManageAttendanceAndClasses: boolean;
@@ -1717,6 +1908,35 @@ export function updateSiteProductContent(
 ): ProductItem[] {
   return catalog.map((item) => {
     if (item.id !== productId) return item;
+
+    let nextImageUrls = item.imageUrls
+      ? item.imageUrls
+          .map((u) => (typeof u === 'string' ? u.trim() : ''))
+          .filter((u) => u.length > 0)
+          .slice(0, MAX_PRODUCT_IMAGES)
+      : undefined;
+    let nextPrimaryImage = item.imageUrl;
+
+    if (patch.imageUrls !== undefined) {
+      const sanitizedGallery = patch.imageUrls
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => u.length > 0)
+        .slice(0, MAX_PRODUCT_IMAGES);
+      if (sanitizedGallery.length > 0) {
+        nextImageUrls = sanitizedGallery;
+        nextPrimaryImage = sanitizedGallery[0]!;
+      }
+    } else if (patch.imageUrl !== undefined) {
+      const cleanPrimary = patch.imageUrl.trim() || item.imageUrl;
+      nextPrimaryImage = cleanPrimary;
+      if (nextImageUrls && nextImageUrls.length > 0) {
+        nextImageUrls = [cleanPrimary, ...nextImageUrls.slice(1)].slice(
+          0,
+          MAX_PRODUCT_IMAGES
+        );
+      }
+    }
+
     return {
       ...item,
       ...patch,
@@ -1725,10 +1945,8 @@ export function updateSiteProductContent(
         patch.description !== undefined
           ? patch.description.trim() || item.description
           : item.description,
-      imageUrl:
-        patch.imageUrl !== undefined
-          ? patch.imageUrl.trim() || item.imageUrl
-          : item.imageUrl,
+      imageUrl: nextPrimaryImage,
+      imageUrls: nextImageUrls,
       priceKwanza:
         patch.priceKwanza !== undefined && Number.isFinite(patch.priceKwanza)
           ? Math.max(0, Math.round(patch.priceKwanza))
@@ -3463,5 +3681,449 @@ export function toggleFaqItemPublished(
     item.id === faqId ? { ...item, published: !item.published } : item
   );
 }
+
+export function validateLegalConsents(params: {
+  acceptedDataProtectionPolicy: boolean;
+  authorizedImageUsage: boolean;
+  acceptedAtIso?: string;
+}): { valid: boolean; error?: string; record?: LegalConsentRecord } {
+  if (!params.acceptedDataProtectionPolicy) {
+    return {
+      valid: false,
+      error:
+        'Para prosseguir, é obrigatório aceitar as Políticas de Privacidade e Utilização de Dados Pessoais nos termos da legislação angolana (Lei n.º 22/11, de 17 de Junho).',
+    };
+  }
+
+  return {
+    valid: true,
+    record: {
+      acceptedDataProtectionPolicy: true,
+      authorizedImageUsage: Boolean(params.authorizedImageUsage),
+      acceptedAtIso: params.acceptedAtIso || new Date().toISOString(),
+      legalFrameworkRef: ANGOLA_DATA_PROTECTION_LAW_REF,
+    },
+  };
+}
+
+// ============================================================================
+// KIT DE PARTILHA RÁPIDA PARA REDES SOCIAIS (CAMPANHAS & PROMOÇÕES)
+// ============================================================================
+
+export type SocialSharePlatform = 'instagram' | 'facebook' | 'whatsapp' | 'tiktok';
+
+export interface CampaignSocialShareKit {
+  campaignId: string;
+  campaignUrl: string;
+  imageUrl: string;
+  periodLabel: string;
+  hashtags: string[];
+  captions: Record<SocialSharePlatform, string>;
+  shareIntents: {
+    whatsappUrl: string;
+    facebookShareUrl: string;
+    instagramProfileUrl: string;
+    tiktokProfileUrl: string;
+  };
+}
+
+function buildCampaignHashtags(campaign: PromotionCampaignOption): string[] {
+  const tags: string[] = [
+    '#IluAcademy',
+    '#Kilamba',
+    '#Luanda',
+    '#Angola',
+    '#DancaAngola',
+    '#CapoeiraAngola',
+    '#BemEstar',
+  ];
+
+  const cleanNameSlug = (campaign.name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '')
+    .trim();
+
+  if (cleanNameSlug.length >= 3 && cleanNameSlug.length <= 28) {
+    tags.unshift(`#${cleanNameSlug}`);
+  }
+
+  if ((campaign.discountPercent || 0) > 0) {
+    tags.push('#PromocaoLuanda');
+  }
+
+  return Array.from(new Set(tags));
+}
+
+export function buildCampaignShareUrl(
+  campaign: PromotionCampaignOption,
+  baseSiteUrl = 'https://iluacademy.ao'
+): string {
+  if (campaign.ctaTarget === 'external' && campaign.externalUrl) {
+    const safeExternal = normalizeSafeExternalUrl(campaign.externalUrl);
+    if (safeExternal) {
+      return safeExternal;
+    }
+  }
+
+  const normalizedBase =
+    normalizeSafeExternalUrl(baseSiteUrl) || 'https://iluacademy.ao';
+  const baseWithoutHash = normalizedBase
+    .split('#')[0]
+    .split('?')[0]
+    .replace(/\/+$/, '');
+  const anchor =
+    campaign.ctaTarget && campaign.ctaTarget.startsWith('#')
+      ? campaign.ctaTarget
+      : '#pacotes-mensalidade';
+
+  const queryParams = new URLSearchParams();
+  if (campaign.id && campaign.id !== 'nenhuma') {
+    queryParams.set('campanha', campaign.id);
+  }
+  const cleanPromo = (campaign.promoCode || '').trim().toUpperCase();
+  if (cleanPromo) {
+    queryParams.set('promo', cleanPromo);
+  }
+
+  const queryString = queryParams.toString();
+  return `${baseWithoutHash}/${queryString ? `?${queryString}` : ''}${anchor}`;
+}
+
+export function buildCampaignSocialShareKit(
+  campaign: PromotionCampaignOption,
+  siteContent: Pick<
+    SiteInstitutionalContent,
+    | 'brandName'
+    | 'locationAddress'
+    | 'whatsappContact'
+    | 'instagramUrl'
+    | 'facebookUrl'
+    | 'tiktokUrl'
+  >,
+  baseSiteUrl = 'https://iluacademy.ao',
+  referenceDate: Date = new Date()
+): CampaignSocialShareKit {
+  const academyName = (siteContent.brandName || 'Ilu Academy').trim();
+  const location = (
+    siteContent.locationAddress || 'Centralidade do Kilamba, Luanda'
+  ).trim();
+  const whatsappDisplay = (siteContent.whatsappContact || '').trim();
+  const safeDiscount = Math.max(
+    0,
+    Math.min(100, Number(campaign.discountPercent) || 0)
+  );
+  const cleanPromo = (campaign.promoCode || '').trim().toUpperCase();
+  const headline =
+    (campaign.headline || '').trim() ||
+    (safeDiscount > 0
+      ? `${campaign.name} — ${safeDiscount}% de Desconto`
+      : campaign.name || 'Campanha Ilu Academy');
+  const message =
+    (campaign.carouselMessage || '').trim() ||
+    `Aproveite a campanha ${campaign.name} na ${academyName}.`;
+  const ctaLabel = (campaign.ctaLabel || '').trim() || 'Garantir a minha vaga';
+
+  const scheduleEval = evaluateCampaignScheduleStatus(campaign, referenceDate);
+  const hasExplicitDates = Boolean(campaign.startsAt || campaign.endsAt);
+  const periodLine = hasExplicitDates
+    ? `Validade: ${scheduleEval.periodLabel}`
+    : '';
+  const discountLine =
+    safeDiscount > 0 ? `Desconto especial: ${safeDiscount}% OFF` : '';
+  const promoLine = cleanPromo ? `Código promocional: ${cleanPromo}` : '';
+  const whatsappContactLine = whatsappDisplay
+    ? `WhatsApp: ${whatsappDisplay}`
+    : '';
+
+  const campaignUrl = buildCampaignShareUrl(campaign, baseSiteUrl);
+  const hashtags = buildCampaignHashtags(campaign);
+  const hashtagLine = hashtags.join(' ');
+  const shortHashtags = hashtags.slice(0, 5).join(' ');
+
+  const compactLines = (lines: string[]) =>
+    lines
+      .filter((line, idx, arr) => {
+        if (line !== '') return true;
+        return idx > 0 && arr[idx - 1] !== '';
+      })
+      .join('\n')
+      .trim();
+
+  const instagramCaption = compactLines([
+    headline,
+    '',
+    message,
+    '',
+    discountLine ? `✨ ${discountLine}` : '',
+    promoLine ? `🏷️ ${promoLine}` : '',
+    periodLine ? `📅 ${periodLine}` : '',
+    `📍 ${location}`,
+    whatsappContactLine ? `📲 ${whatsappContactLine}` : '',
+    `👉 ${ctaLabel}: ${campaignUrl}`,
+    '',
+    hashtagLine,
+  ]);
+
+  const facebookCaption = compactLines([
+    headline,
+    '',
+    message,
+    '',
+    [discountLine, promoLine, periodLine].filter(Boolean).join(' · '),
+    `Localização: ${location}`,
+    whatsappContactLine,
+    `${ctaLabel}: ${campaignUrl}`,
+    '',
+    hashtagLine,
+  ]);
+
+  const whatsappCaption = compactLines([
+    `*${headline}* — ${academyName}`,
+    '',
+    message,
+    '',
+    discountLine ? `• *${discountLine}*` : '',
+    promoLine ? `• Código: *${cleanPromo}*` : '',
+    periodLine ? `• ${periodLine}` : '',
+    `• Local: ${location}`,
+    '',
+    `👉 ${ctaLabel}: ${campaignUrl}`,
+  ]);
+
+  const tiktokHook =
+    safeDiscount > 0
+      ? `${headline} (-${safeDiscount}%) na ${academyName}!`
+      : `${headline} na ${academyName}!`;
+  const tiktokCaption = compactLines([
+    tiktokHook,
+    message,
+    [promoLine, periodLine].filter(Boolean).join(' · '),
+    `Link na bio: ${campaignUrl}`,
+    shortHashtags,
+  ]);
+
+  const captions: Record<SocialSharePlatform, string> = {
+    instagram: instagramCaption,
+    facebook: facebookCaption,
+    whatsapp: whatsappCaption,
+    tiktok: tiktokCaption,
+  };
+
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
+    captions.whatsapp
+  )}`;
+  const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
+    campaignUrl
+  )}&quote=${encodeURIComponent(captions.facebook)}`;
+  const instagramProfileUrl =
+    buildSocialProfileExternalUrl('instagram', siteContent.instagramUrl) ||
+    'https://www.instagram.com/';
+  const tiktokProfileUrl =
+    buildSocialProfileExternalUrl('tiktok', siteContent.tiktokUrl) ||
+    'https://www.tiktok.com/';
+
+  return {
+    campaignId: campaign.id,
+    campaignUrl,
+    imageUrl: (campaign.imageUrl || '').trim(),
+    periodLabel: scheduleEval.periodLabel,
+    hashtags,
+    captions,
+    shareIntents: {
+      whatsappUrl,
+      facebookShareUrl,
+      instagramProfileUrl,
+      tiktokProfileUrl,
+    },
+  };
+}
+
+// ============================================================================
+// SEO DINÂMICO, CANONICAL URL & DADOS ESTRUTURADOS SCHEMA.ORG (JSON-LD)
+// ============================================================================
+
+export type SeoActiveViewSection =
+  | 'ilu'
+  | 'planos'
+  | 'arrendamento'
+  | 'uniformes'
+  | 'comunidade'
+  | 'testemunhos'
+  | 'faq'
+  | 'agendamento'
+  | 'aluno'
+  | 'admin';
+
+export interface SeoViewMetadata {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  ogImageUrl: string;
+  robots: 'index, follow' | 'noindex, nofollow';
+  structuredData: Record<string, unknown>;
+}
+
+export function buildSeoMetadataForView(params: {
+  section: SeoActiveViewSection;
+  siteContent: Pick<
+    SiteInstitutionalContent,
+    | 'brandName'
+    | 'locationAddress'
+    | 'whatsappContact'
+    | 'instagramUrl'
+    | 'facebookUrl'
+    | 'tiktokUrl'
+    | 'youtubeUrl'
+    | 'linkedinUrl'
+  >;
+  faqItems?: FaqItemRecord[];
+  pageOrigin?: string;
+  pagePathname?: string;
+}): SeoViewMetadata {
+  const brand = (params.siteContent.brandName || 'Ilu Academy').trim();
+  const safeOrigin =
+    normalizeSafeExternalUrl(params.pageOrigin || 'https://iluacademy.ao')?.replace(
+      /\/+$/,
+      ''
+    ) || 'https://iluacademy.ao';
+  const cleanPath = (params.pagePathname || '/').startsWith('/')
+    ? params.pagePathname || '/'
+    : `/${params.pagePathname}`;
+  const canonicalUrl = `${safeOrigin}${cleanPath}`;
+  const ogImageUrl = `${safeOrigin}/og-cover.jpg`;
+
+  const sectionCopy: Record<
+    SeoActiveViewSection,
+    { title: string; description: string; robots: 'index, follow' | 'noindex, nofollow' }
+  > = {
+    ilu: {
+      title: `${brand} — Dança, Capoeira & Bem-Estar no Kilamba, Luanda`,
+      description:
+        'Aulas de Ballet, Capoeira, Kizomba, Danças Urbanas e Flexibilidade na Centralidade do Kilamba, Luanda. Turmas de 10 alunos, loja oficial e matrícula online.',
+      robots: 'index, follow',
+    },
+    planos: {
+      title: `Planos de Aulas & Mensalidades — ${brand} (Kilamba)`,
+      description:
+        'Consulte os planos Infantis, Juvenis e Adultos de Ballet, Capoeira, Kizomba, Hip-Hop e Flexibilidade na Ilu Academy em Luanda com descontos familiares.',
+      robots: 'index, follow',
+    },
+    arrendamento: {
+      title: `Serviços, Arrendamento de Estúdio & Parcerias — ${brand}`,
+      description:
+        'Reserve o estúdio da Ilu Academy à hora na Centralidade do Kilamba ou solicite protocolos de parceria institucional para escolas, empresas e eventos.',
+      robots: 'index, follow',
+    },
+    uniformes: {
+      title: `Loja Oficial de Uniformes, Calçado & Instrumentos — ${brand}`,
+      description:
+        'Compre uniformes oficiais de Capoeira, Ballet e Dança, sapatilhas e instrumentos artesanais na Loja da Ilu Academy em Luanda com opção de bordado.',
+      robots: 'index, follow',
+    },
+    comunidade: {
+      title: `Professores, Mestres & Instituições Parceiras — ${brand}`,
+      description:
+        'Conheça o corpo docente residente da Ilu Academy, professores convidados e instituições culturais parceiras em Luanda, Angola.',
+      robots: 'index, follow',
+    },
+    testemunhos: {
+      title: `Testemunhos de Alunos & Famílias — ${brand} Luanda`,
+      description:
+        'Leia experiências reais de alunos e encarregados de educação sobre aulas de Dança, Capoeira e Saúde & Bem-Estar na Ilu Academy no Kilamba.',
+      robots: 'index, follow',
+    },
+    faq: {
+      title: `Perguntas Frequentes (FAQ) — ${brand} Kilamba, Luanda`,
+      description:
+        'Esclareça dúvidas sobre 1.ª matrícula, seguro desportivo, mensalidades Multicaixa, limite de 10 alunos por turma, uniformes e arrendamento de estúdio.',
+      robots: 'index, follow',
+    },
+    agendamento: {
+      title: `Agenda de Aulas & Reservas — ${brand}`,
+      description:
+        'Consulte os horários semanais das turmas de Dança, Capoeira e Mobilidade na Ilu Academy na Centralidade do Kilamba e reserve a sua vaga online.',
+      robots: 'index, follow',
+    },
+    aluno: {
+      title: `Área do Aluno — ${brand}`,
+      description:
+        'Aceda ao seu cartão digital QR Code, assiduidade, graduações e pagamentos de mensalidades na Ilu Academy.',
+      robots: 'noindex, nofollow',
+    },
+    admin: {
+      title: `Backoffice de Gestão — ${brand}`,
+      description: 'Painel administrativo reservado à equipa da Ilu Academy.',
+      robots: 'noindex, nofollow',
+    },
+  };
+
+  const chosen = sectionCopy[params.section] || sectionCopy.ilu;
+
+  const sameAs = [
+    buildSocialProfileExternalUrl('instagram', params.siteContent.instagramUrl),
+    buildSocialProfileExternalUrl('facebook', params.siteContent.facebookUrl),
+    buildSocialProfileExternalUrl('tiktok', params.siteContent.tiktokUrl),
+    buildSocialProfileExternalUrl('youtube', params.siteContent.youtubeUrl),
+    buildSocialProfileExternalUrl('linkedin', params.siteContent.linkedinUrl),
+  ].filter(Boolean) as string[];
+
+  const publishedFaqs = (params.faqItems || INITIAL_FAQ_ITEMS)
+    .filter((f) => f.published !== false)
+    .slice(0, 10);
+
+  const structuredData: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'SportsActivityLocation',
+        name: brand,
+        url: canonicalUrl,
+        description: chosen.description,
+        image: ogImageUrl,
+        telephone: (params.siteContent.whatsappContact || '+244 923 410 882').trim(),
+        priceRange: '25.000 AKZ - 50.000 AKZ',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress:
+            (params.siteContent.locationAddress || '').trim() ||
+            'Centralidade do Kilamba, Centro Comercial Hokavango, Bloco S, Loja 4',
+          addressLocality: 'Luanda',
+          addressCountry: 'AO',
+        },
+        areaServed: {
+          '@type': 'City',
+          name: 'Luanda',
+        },
+        ...(sameAs.length > 0 ? { sameAs } : {}),
+      },
+      ...(publishedFaqs.length > 0
+        ? [
+            {
+              '@type': 'FAQPage',
+              mainEntity: publishedFaqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: faq.answer,
+                },
+              })),
+            },
+          ]
+        : []),
+    ],
+  };
+
+  return {
+    title: chosen.title,
+    description: chosen.description,
+    canonicalUrl,
+    ogImageUrl,
+    robots: chosen.robots,
+    structuredData,
+  };
+}
+
 
 

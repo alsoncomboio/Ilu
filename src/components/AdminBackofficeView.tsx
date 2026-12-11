@@ -40,6 +40,7 @@ import {
   canAccessBackofficeModule,
   normalizeSafeExternalUrl,
   buildWhatsAppExternalUrl,
+  buildSocialProfileExternalUrl,
   evaluateCampaignScheduleStatus,
   INITIAL_GRADUATION_LEVELS,
   resolveStudentTurmaLabel,
@@ -54,6 +55,7 @@ import {
   FAQ_CATEGORIES,
   INITIAL_FAQ_ITEMS,
   createFaqItemRecord,
+  getProductGalleryImages,
   type BackofficeModuleId,
   type ErpSyncPayload,
   type ErpSyncType,
@@ -85,6 +87,8 @@ import {
   type IluCarouselSlide,
 } from '../data/seedData';
 import { type OrderRecord } from './StudentAreaView';
+import { ProductMultiImageEditor } from './ProductMultiImageEditor';
+import { CampaignSocialShareKit } from './CampaignSocialShareKit';
 
 export interface ErpSyncAuditEntry {
   logId: string;
@@ -393,22 +397,22 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
     {
       id: 'instagram',
       label: 'Instagram',
-      url: normalizeSafeExternalUrl(siteContent.instagramUrl),
+      url: buildSocialProfileExternalUrl('instagram', siteContent.instagramUrl),
     },
     {
       id: 'facebook',
       label: 'Facebook',
-      url: normalizeSafeExternalUrl(siteContent.facebookUrl),
+      url: buildSocialProfileExternalUrl('facebook', siteContent.facebookUrl),
     },
     {
       id: 'tiktok',
       label: 'TikTok',
-      url: normalizeSafeExternalUrl(siteContent.tiktokUrl),
+      url: buildSocialProfileExternalUrl('tiktok', siteContent.tiktokUrl),
     },
     {
       id: 'youtube',
       label: 'YouTube',
-      url: normalizeSafeExternalUrl(siteContent.youtubeUrl),
+      url: buildSocialProfileExternalUrl('youtube', siteContent.youtubeUrl),
     },
     {
       id: 'whatsapp',
@@ -432,9 +436,9 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
     useState<PlanAgeGroup>('adultos');
   const [newProdPrice, setNewProdPrice] = useState('25000');
   const [newProdDesc, setNewProdDesc] = useState('');
-  const [newProdImageUrl, setNewProdImageUrl] = useState(
-    SITE_MEDIA_GALLERY_PRESETS[0].imageUrl
-  );
+  const [newProdImageUrls, setNewProdImageUrls] = useState<string[]>([
+    SITE_MEDIA_GALLERY_PRESETS[0].imageUrl,
+  ]);
 
   // Collaborator Creation Form State
   const [newCollabName, setNewCollabName] = useState('');
@@ -612,6 +616,15 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
     e.preventDefault();
     if (!newProdName.trim()) return;
     const createdId = `cms_item_${Date.now()}`;
+    const cleanedNewImages = newProdImageUrls
+      .map((u) => u.trim())
+      .filter((u) => u.length > 0)
+      .slice(0, 5);
+    const finalImages =
+      cleanedNewImages.length > 0
+        ? cleanedNewImages
+        : [SITE_MEDIA_GALLERY_PRESETS[0].imageUrl];
+
     const newItem: ProductItem = {
       id: createdId,
       sku: `ILU-CMS-${Date.now().toString().slice(-4)}`,
@@ -632,8 +645,8 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
       description:
         newProdDesc.trim() ||
         'Prática de saúde, movimento e bem-estar na Ilu Academy.',
-      imageUrl:
-        newProdImageUrl.trim() || SITE_MEDIA_GALLERY_PRESETS[0].imageUrl,
+      imageUrl: finalImages[0],
+      imageUrls: finalImages,
       stockStatus: 'Disponível',
       ageGroup:
         newProdCategory === 'mensalidades' ? newProdAgeGroup : undefined,
@@ -645,6 +658,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
     setCmsCategoryFilter(newProdCategory);
     setNewProdName('');
     setNewProdDesc('');
+    setNewProdImageUrls([SITE_MEDIA_GALLERY_PRESETS[0].imageUrl]);
     setIsCreatingProduct(false);
   };
 
@@ -1324,7 +1338,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-3">
                         <div>
                           <label
                             htmlFor="new-prod-desc"
@@ -1336,28 +1350,21 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                             id="new-prod-desc"
                             type="text"
                             required
-                            placeholder="Descrição concisa dos benefícios da prática..."
+                            placeholder="Descrição concisa do artigo ou prática..."
                             value={newProdDesc}
                             onChange={(e) => setNewProdDesc(e.target.value)}
                             className="w-full px-3 py-1.5 text-xs bg-white border border-stone-300 rounded-lg"
                           />
                         </div>
-                        <div>
-                          <label
-                            htmlFor="new-prod-img"
-                            className="block text-xs font-semibold text-stone-700 mb-1"
-                          >
-                            URL da Imagem / Fotografia
-                          </label>
-                          <input
-                            id="new-prod-img"
-                            type="text"
-                            required
-                            value={newProdImageUrl}
-                            onChange={(e) => setNewProdImageUrl(e.target.value)}
-                            className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-stone-300 rounded-lg"
-                          />
-                        </div>
+
+                        <ProductMultiImageEditor
+                          idPrefix="new-prod"
+                          productName={newProdName || 'Novo Artigo'}
+                          images={newProdImageUrls}
+                          presets={SITE_MEDIA_GALLERY_PRESETS}
+                          onChangeImages={setNewProdImageUrls}
+                          compact
+                        />
                       </div>
 
                       <button
@@ -1382,6 +1389,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                         {filteredCmsProducts.map((item) => {
                           const isSelected =
                             activeCmsProduct?.id === item.id;
+                          const itemGallery = getProductGalleryImages(item);
                           return (
                             <button
                               key={item.id}
@@ -1393,11 +1401,18 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                   : 'hover:bg-white text-stone-800'
                               }`}
                             >
-                              <img
-                                src={item.imageUrl}
-                                alt={item.name}
-                                className="w-11 h-11 rounded-lg object-cover shrink-0 border border-stone-300/50 bg-stone-800"
-                              />
+                              <div className="relative shrink-0">
+                                <img
+                                  src={itemGallery[0] || item.imageUrl}
+                                  alt={item.name}
+                                  className="w-11 h-11 rounded-lg object-cover border border-stone-300/50 bg-stone-800"
+                                />
+                                {itemGallery.length > 1 && (
+                                  <span className="absolute -bottom-1 -right-1 px-1 py-0 text-[9px] font-mono font-bold bg-amber-600 text-white rounded">
+                                    {itemGallery.length}/5
+                                  </span>
+                                )}
+                              </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-xs font-bold truncate">
                                   {item.name}
@@ -1417,6 +1432,9 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                     ? 'Categoria: Adulto'
                                     : item.categoryLabel}{' '}
                                   · {formatKwanza(item.priceKwanza)}
+                                  {itemGallery.length > 1
+                                    ? ` · ${itemGallery.length} fotos`
+                                    : ''}
                                 </p>
                               </div>
                             </button>
@@ -1443,93 +1461,20 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                           </span>
                         </div>
 
-                        {/* Live Card Preview + Image Upload/Gallery */}
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start bg-stone-50 p-4 rounded-xl border border-stone-200">
-                          <div className="md:col-span-5 relative h-36 rounded-lg overflow-hidden bg-stone-900 border border-stone-300">
-                            <img
-                              src={activeCmsProduct.imageUrl}
-                              alt={activeCmsProduct.name}
-                              className="w-full h-full object-cover opacity-90"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/30" />
-                            <div className="absolute top-2 left-2.5">
-                              <span className="text-[10px] font-semibold text-amber-300 bg-stone-950/80 px-2 py-0.5 rounded">
-                                Pré-visualização no Cartão
-                              </span>
-                            </div>
-                            <div className="absolute bottom-2 inset-x-2.5">
-                              <p className="text-xs font-display font-bold text-white truncate">
-                                {activeCmsProduct.name}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="md:col-span-7 space-y-2.5">
-                            <label
-                              htmlFor="cms-product-image-url"
-                              className="block text-xs font-semibold text-stone-800"
-                            >
-                              URL da Fotografia / Imagem ou Carregar Ficheiro
-                            </label>
-                            <div className="flex items-center gap-2">
-                              <input
-                                id="cms-product-image-url"
-                                type="text"
-                                value={activeCmsProduct.imageUrl}
-                                onChange={(e) =>
-                                  onUpdateProduct(activeCmsProduct.id, {
-                                    imageUrl: e.target.value,
-                                  })
-                                }
-                                placeholder="https://... ou /src/assets/..."
-                                className="flex-1 px-3 py-1.5 text-xs font-mono bg-white border border-stone-300 rounded-lg text-stone-900"
-                              />
-                              <label className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                                <Upload className="w-3.5 h-3.5 text-amber-400" />
-                                <span>Upload Foto</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  onChange={(e) =>
-                                    handleImageFileUpload(e, (dataUrl) =>
-                                      onUpdateProduct(activeCmsProduct.id, {
-                                        imageUrl: dataUrl,
-                                      })
-                                    )
-                                  }
-                                />
-                              </label>
-                            </div>
-
-                            <div className="space-y-1">
-                              <span className="text-[11px] font-medium text-stone-500">
-                                Ou escolha uma fotografia da Galeria Ilu (1 clique):
-                              </span>
-                              <div className="flex flex-wrap gap-1.5">
-                                {SITE_MEDIA_GALLERY_PRESETS.map((preset) => (
-                                  <button
-                                    key={preset.id}
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdateProduct(activeCmsProduct.id, {
-                                        imageUrl: preset.imageUrl,
-                                      })
-                                    }
-                                    className={`px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
-                                      activeCmsProduct.imageUrl ===
-                                      preset.imageUrl
-                                        ? 'bg-amber-700 text-white border-amber-700'
-                                        : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
-                                    }`}
-                                  >
-                                    {preset.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        {/* Multi-Image Live Card Preview + Up to 5 Photos Gallery Editor */}
+                        <ProductMultiImageEditor
+                          key={activeCmsProduct.id}
+                          idPrefix="cms-product"
+                          productName={activeCmsProduct.name}
+                          images={getProductGalleryImages(activeCmsProduct)}
+                          presets={SITE_MEDIA_GALLERY_PRESETS}
+                          onChangeImages={(nextImages) =>
+                            onUpdateProduct(activeCmsProduct.id, {
+                              imageUrl: nextImages[0] || activeCmsProduct.imageUrl,
+                              imageUrls: nextImages,
+                            })
+                          }
+                        />
 
                         {/* Text & Category Fields */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -2114,7 +2059,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                       <img
                         src={siteContent.brandLogoUrl || DEFAULT_ILU_LOGO_DATA_URL}
                         alt={siteContent.brandName}
-                        className="w-14 h-14 rounded-xl object-contain bg-stone-900 border border-stone-300 p-1 shrink-0"
+                        className="h-16 w-auto max-w-[180px] object-contain shrink-0"
                       />
                       <div className="space-y-1">
                         <p className="text-xs font-bold text-stone-900">
@@ -2201,7 +2146,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                     />
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div>
                     <label
                       htmlFor="cms-location-address"
                       className="block text-xs font-semibold text-stone-700 mb-1"
@@ -2216,6 +2161,32 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                         onUpdateSiteContent({ locationAddress: e.target.value })
                       }
                       className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="cms-whatsapp-contact"
+                      className="block text-xs font-semibold text-stone-700 mb-1"
+                    >
+                      Número Oficial de WhatsApp (Suporte &amp; Secretaria)
+                    </label>
+                    <input
+                      id="cms-whatsapp-contact"
+                      type="tel"
+                      placeholder="+244 9XX XXX XXX"
+                      value={siteContent.whatsappContact}
+                      onChange={(e) => {
+                        const rawPhone = e.target.value;
+                        const digits = rawPhone.replace(/\D/g, '');
+                        onUpdateSiteContent({
+                          whatsappContact: rawPhone,
+                          ...(digits.length >= 9
+                            ? { whatsappUrl: `https://wa.me/${digits}` }
+                            : {}),
+                        });
+                      }}
+                      className="w-full px-3 py-2 text-xs font-mono bg-stone-50 border border-stone-300 rounded-lg"
                     />
                   </div>
 
@@ -2255,23 +2226,120 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                     />
                   </div>
 
-                  <div className="md:col-span-2 pt-3 border-t border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/60 border border-amber-200/80 rounded-xl p-4">
-                    <div className="space-y-0.5">
-                      <h3 className="text-xs font-bold text-stone-900">
-                        Links de Plataformas Externas Centralizados no Backoffice
-                      </h3>
-                      <p className="text-[11px] text-stone-600">
-                        Todos os links externos (Redes Sociais, WhatsApp, Google Maps, ERP e plataformas personalizadas) são geridos no separador dedicado.
-                      </p>
+                  {/* Redes Sociais Oficiais — Edição Rápida (@utilizador ou Link Completo) */}
+                  <div className="md:col-span-2 pt-3 border-t border-stone-200 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-bold text-stone-900">
+                          Redes Sociais Oficiais (pode escrever apenas o @utilizador ou colar o link completo)
+                        </h3>
+                        <p className="text-[11px] text-stone-500">
+                          Os ícones no cabeçalho e rodapé atualizam-se automaticamente. Deixe vazio para ocultar uma rede social.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCmsSectionTab('links_externos')}
+                        className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0 transition-colors self-start sm:self-auto"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Mais Links Externos (Maps &amp; ERP)</span>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setCmsSectionTab('links_externos')}
-                      className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0 transition-colors"
-                    >
-                      <Link2 className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Gerir Links &amp; Plataformas Externas</span>
-                    </button>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {[
+                        {
+                          id: 'cms-inst-instagram',
+                          network: 'instagram' as const,
+                          label: 'Instagram',
+                          field: 'instagramUrl' as const,
+                          value: siteContent.instagramUrl,
+                          placeholder: '@ilu.academy.ao ou https://...',
+                        },
+                        {
+                          id: 'cms-inst-facebook',
+                          network: 'facebook' as const,
+                          label: 'Facebook',
+                          field: 'facebookUrl' as const,
+                          value: siteContent.facebookUrl,
+                          placeholder: 'iluacademy.ao ou https://...',
+                        },
+                        {
+                          id: 'cms-inst-tiktok',
+                          network: 'tiktok' as const,
+                          label: 'TikTok',
+                          field: 'tiktokUrl' as const,
+                          value: siteContent.tiktokUrl,
+                          placeholder: '@ilu.academy.ao ou https://...',
+                        },
+                        {
+                          id: 'cms-inst-youtube',
+                          network: 'youtube' as const,
+                          label: 'YouTube',
+                          field: 'youtubeUrl' as const,
+                          value: siteContent.youtubeUrl,
+                          placeholder: '@iluacademy ou https://...',
+                        },
+                        {
+                          id: 'cms-inst-linkedin',
+                          network: 'linkedin' as const,
+                          label: 'LinkedIn (opcional)',
+                          field: 'linkedinUrl' as const,
+                          value: siteContent.linkedinUrl || '',
+                          placeholder: 'ilu-academy ou https://...',
+                        },
+                      ].map((soc) => {
+                        const resolvedUrl = buildSocialProfileExternalUrl(
+                          soc.network,
+                          soc.value
+                        );
+                        return (
+                          <div key={soc.id} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor={soc.id}
+                                className="text-[11px] font-semibold text-stone-700"
+                              >
+                                {soc.label}
+                              </label>
+                              <span
+                                className={`text-[10px] font-semibold ${
+                                  resolvedUrl
+                                    ? 'text-emerald-700'
+                                    : 'text-stone-400'
+                                }`}
+                              >
+                                {resolvedUrl ? 'Ativo' : 'Oculto'}
+                              </span>
+                            </div>
+                            <input
+                              id={soc.id}
+                              type="text"
+                              value={soc.value}
+                              placeholder={soc.placeholder}
+                              onChange={(e) =>
+                                onUpdateSiteContent({
+                                  [soc.field]: e.target.value,
+                                })
+                              }
+                              onBlur={(e) => {
+                                const formatted = buildSocialProfileExternalUrl(
+                                  soc.network,
+                                  e.target.value
+                                );
+                                if (formatted && formatted !== e.target.value) {
+                                  onUpdateSiteContent({
+                                    [soc.field]: formatted,
+                                  });
+                                }
+                              }}
+                              className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )}
@@ -2286,7 +2354,7 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                         <span>Central de Links de Plataformas Externas</span>
                       </p>
                       <p className="text-[11px] text-stone-600">
-                        Todos os links externos apresentados no site (cabeçalho, rodapé, suporte WhatsApp, localização e ERP) são definidos exclusivamente aqui. Deixe um campo vazio para ocultar automaticamente esse link no site público.
+                        Todos os links externos apresentados no site (cabeçalho, rodapé, suporte WhatsApp, localização e ERP) são definidos aqui. Nas redes sociais basta digitar o <strong>@utilizador</strong> ou colar o link completo; deixe vazio para ocultar automaticamente no site público.
                       </p>
                     </div>
                   </div>
@@ -2294,47 +2362,56 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                   {/* Redes Sociais Oficiais */}
                   <div className="space-y-3">
                     <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wide">
-                      1. Redes Sociais Oficiais
+                      1. Redes Sociais Oficiais (@utilizador ou URL completo)
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
                         {
                           id: 'cms-ext-instagram',
+                          network: 'instagram' as const,
                           label: 'Instagram Oficial',
                           field: 'instagramUrl' as const,
                           value: siteContent.instagramUrl,
-                          placeholder: 'https://www.instagram.com/ilu.academy.ao',
+                          placeholder: '@ilu.academy.ao ou https://www.instagram.com/ilu.academy.ao',
                         },
                         {
                           id: 'cms-ext-facebook',
+                          network: 'facebook' as const,
                           label: 'Facebook Oficial',
                           field: 'facebookUrl' as const,
                           value: siteContent.facebookUrl,
-                          placeholder: 'https://www.facebook.com/iluacademy.ao',
+                          placeholder: 'iluacademy.ao ou https://www.facebook.com/iluacademy.ao',
                         },
                         {
                           id: 'cms-ext-tiktok',
+                          network: 'tiktok' as const,
                           label: 'TikTok Oficial',
                           field: 'tiktokUrl' as const,
                           value: siteContent.tiktokUrl,
-                          placeholder: 'https://www.tiktok.com/@ilu.academy.ao',
+                          placeholder: '@ilu.academy.ao ou https://www.tiktok.com/@ilu.academy.ao',
                         },
                         {
                           id: 'cms-ext-youtube',
+                          network: 'youtube' as const,
                           label: 'YouTube Oficial',
                           field: 'youtubeUrl' as const,
                           value: siteContent.youtubeUrl,
-                          placeholder: 'https://www.youtube.com/@iluacademy',
+                          placeholder: '@iluacademy ou https://www.youtube.com/@iluacademy',
                         },
                         {
                           id: 'cms-ext-linkedin',
+                          network: 'linkedin' as const,
                           label: 'LinkedIn Corporativo (opcional)',
                           field: 'linkedinUrl' as const,
                           value: siteContent.linkedinUrl || '',
-                          placeholder: 'https://www.linkedin.com/company/ilu-academy',
+                          placeholder: 'ilu-academy ou https://www.linkedin.com/company/ilu-academy',
                         },
                       ].map((item) => {
-                        const isValid = Boolean(normalizeSafeExternalUrl(item.value));
+                        const resolvedUrl = buildSocialProfileExternalUrl(
+                          item.network,
+                          item.value
+                        );
+                        const isValid = Boolean(resolvedUrl);
                         const hasText = item.value.trim().length > 0;
                         return (
                           <div
@@ -2360,14 +2437,14 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                 {isValid
                                   ? 'Ativo no site'
                                   : hasText
-                                  ? 'Use https://...'
+                                  ? 'Formato inválido'
                                   : 'Oculto (vazio)'}
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <input
                                 id={item.id}
-                                type="url"
+                                type="text"
                                 value={item.value}
                                 placeholder={item.placeholder}
                                 onChange={(e) =>
@@ -2375,6 +2452,17 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                                     [item.field]: e.target.value,
                                   })
                                 }
+                                onBlur={(e) => {
+                                  const formatted = buildSocialProfileExternalUrl(
+                                    item.network,
+                                    e.target.value
+                                  );
+                                  if (formatted && formatted !== e.target.value) {
+                                    onUpdateSiteContent({
+                                      [item.field]: formatted,
+                                    });
+                                  }
+                                }}
                                 className="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
                               />
                               {hasText && (
@@ -2401,6 +2489,36 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                     <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wide">
                       2. Atendimento, Localização &amp; Integrações Externas
                     </h3>
+                    <div className="p-3 bg-emerald-50/60 border border-emerald-200/80 rounded-lg space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="cms-ext-whatsapp-number"
+                          className="text-[11px] font-semibold text-stone-900"
+                        >
+                          Número de WhatsApp Oficial (atualiza automaticamente o link wa.me)
+                        </label>
+                        <span className="text-[10px] font-semibold text-emerald-800">
+                          Exibido no Suporte &amp; Rodapé
+                        </span>
+                      </div>
+                      <input
+                        id="cms-ext-whatsapp-number"
+                        type="tel"
+                        placeholder="+244 923 410 882"
+                        value={siteContent.whatsappContact}
+                        onChange={(e) => {
+                          const rawPhone = e.target.value;
+                          const digits = rawPhone.replace(/\D/g, '');
+                          onUpdateSiteContent({
+                            whatsappContact: rawPhone,
+                            ...(digits.length >= 9
+                              ? { whatsappUrl: `https://wa.me/${digits}` }
+                              : {}),
+                          });
+                        }}
+                        className="w-full sm:w-80 px-2.5 py-1.5 text-xs font-mono bg-white border border-emerald-300 rounded-lg text-stone-900"
+                      />
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
                         {
@@ -3654,6 +3772,12 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                         </button>
                       </div>
                     </div>
+
+                    {/* Social Media Quick Share Kit (Instagram, Facebook, WhatsApp, TikTok) */}
+                    <CampaignSocialShareKit
+                      campaign={activeCampaign}
+                      siteContent={siteContent}
+                    />
                   </div>
                 )}
               </div>

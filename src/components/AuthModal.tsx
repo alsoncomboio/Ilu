@@ -21,13 +21,16 @@ import {
   buildSocialOAuthAuthorizationUrl,
   calculateInstitutionalLogisticsCosts,
   validateInstitutionalPartnerProfile,
+  validateLegalConsents,
   formatKwanza,
   type UserSessionAccount,
   type SocialAuthProviderId,
   type CollaboratorAccount,
   type InstitutionalVenuePreference,
   type InstitutionalActivityFrequency,
+  type LegalConsentRecord,
 } from '../utils/academyLogic';
+import { LegalConsentCheckboxes } from './LegalConsentCheckboxes';
 
 export type AuthModalMode = 'login' | 'logon' | 'parceria';
 
@@ -42,7 +45,8 @@ interface AuthModalProps {
   onDirectSocialLogin: (
     provider: SocialAuthProviderId,
     mode: 'login' | 'logon',
-    prefetchedAuthUrl?: string | null
+    prefetchedAuthUrl?: string | null,
+    legalConsents?: LegalConsentRecord
   ) => Promise<{ ok: boolean; error?: string; needsFallback?: boolean }>;
   onSocialAuth: (
     provider: SocialAuthProviderId,
@@ -51,6 +55,7 @@ interface AuthModalProps {
       handleOrEmail?: string;
       displayName?: string;
       phone?: string;
+      legalConsents?: LegalConsentRecord;
     }
   ) => void;
   onOpenPasswordReset: () => void;
@@ -75,6 +80,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [phone, setPhone] = useState('+244 923 410 882');
   const [modality, setModality] = useState<string>(ALLOWED_MODALITIES[0]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [acceptedDataPolicy, setAcceptedDataPolicy] = useState(false);
+  const [authorizedImageUsage, setAuthorizedImageUsage] = useState(false);
+  const [legalConsentError, setLegalConsentError] = useState<string | null>(null);
 
   // Corporate / Institutional Partnership Login & Registration State
   const [orgName, setOrgName] = useState('');
@@ -140,10 +148,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   React.useEffect(() => {
     setMode(initialMode);
     setErrorMsg(null);
+    setLegalConsentError(null);
     setSelectedSocialProvider(initialSocialProvider);
     setSocialIdentifier('');
     setLoadingProvider(null);
     if (isOpen) {
+      setAcceptedDataPolicy(false);
+      setAuthorizedImageUsage(false);
       void refreshServerOAuthUrls();
     }
   }, [initialMode, initialSocialProvider, isOpen, refreshServerOAuthUrls]);
@@ -164,6 +175,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleDirectSocialClick = async (providerId: SocialAuthProviderId) => {
     setErrorMsg(null);
+    setLegalConsentError(null);
+
+    let legalConsents: LegalConsentRecord | undefined;
+    if (mode === 'logon') {
+      const consentCheck = validateLegalConsents({
+        acceptedDataProtectionPolicy: acceptedDataPolicy,
+        authorizedImageUsage,
+      });
+      if (!consentCheck.valid) {
+        const msg = consentCheck.error || 'Aceite a Política de Proteção de Dados para continuar.';
+        setLegalConsentError(msg);
+        setErrorMsg(msg);
+        return;
+      }
+      legalConsents = consentCheck.record;
+    }
+
     setSelectedSocialProvider(null);
     setLoadingProvider(providerId);
     const authUrl = serverOAuthUrls[providerId] || null;
@@ -171,7 +199,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const result = await onDirectSocialLogin(
         providerId,
         mode === 'logon' ? 'logon' : 'login',
-        authUrl
+        authUrl,
+        legalConsents
       );
       if (!result.ok) {
         setErrorMsg(
@@ -194,17 +223,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleConfirmSocialAuth = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSocialProvider) return;
+    setErrorMsg(null);
+    setLegalConsentError(null);
+
+    let legalConsents: LegalConsentRecord | undefined;
+    if (mode === 'logon') {
+      const consentCheck = validateLegalConsents({
+        acceptedDataProtectionPolicy: acceptedDataPolicy,
+        authorizedImageUsage,
+      });
+      if (!consentCheck.valid) {
+        const msg = consentCheck.error || 'Aceite a Política de Proteção de Dados para continuar.';
+        setLegalConsentError(msg);
+        return;
+      }
+      legalConsents = consentCheck.record;
+    }
+
     onSocialAuth(selectedSocialProvider, {
       mode: mode === 'logon' ? 'logon' : 'login',
       handleOrEmail: socialIdentifier.trim() || undefined,
       displayName: displayName.trim() || undefined,
       phone: phone.trim() || '+244 923 410 882',
+      legalConsents,
     });
   };
 
   const handleCredentialSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setLegalConsentError(null);
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !password.trim()) {
@@ -217,6 +265,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         'Indique o nome completo ou apelido do praticante para criar a conta.'
       );
       return;
+    }
+
+    let legalConsents: LegalConsentRecord | undefined;
+    if (mode === 'logon') {
+      const consentCheck = validateLegalConsents({
+        acceptedDataProtectionPolicy: acceptedDataPolicy,
+        authorizedImageUsage,
+      });
+      if (!consentCheck.valid) {
+        const msg = consentCheck.error || 'Aceite a Política de Proteção de Dados para continuar.';
+        setLegalConsentError(msg);
+        setErrorMsg(msg);
+        return;
+      }
+      legalConsents = consentCheck.record;
     }
 
     const matchedCollab = collaborators?.find(
@@ -259,6 +322,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       isEnrolled: mode === 'login',
       authMethod: 'credenciais',
       accountType: 'particular',
+      legalConsents,
     });
   };
 
@@ -296,6 +360,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    const consentCheck = validateLegalConsents({
+      acceptedDataProtectionPolicy: acceptedDataPolicy,
+      authorizedImageUsage,
+    });
+    if (!consentCheck.valid) {
+      const msg = consentCheck.error || 'Aceite a Política de Proteção de Dados para continuar.';
+      setLegalConsentError(msg);
+      return;
+    }
+
     onSuccessAuth({
       uid: `usr_inst_${profileCandidate.nif.replace(/[^a-zA-Z0-9]/g, '').slice(0, 15)}`,
       email: profileCandidate.email,
@@ -307,6 +381,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       authMethod: 'credenciais',
       accountType: 'institucional',
       institutionalProfile: profileCandidate,
+      legalConsents: consentCheck.record,
     });
   };
 
@@ -804,6 +879,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             </div>
 
+            <LegalConsentCheckboxes
+              idPrefix="auth-parceria"
+              acceptedDataPolicy={acceptedDataPolicy}
+              authorizedImageUsage={authorizedImageUsage}
+              onChangeDataPolicy={(checked) => {
+                setAcceptedDataPolicy(checked);
+                if (checked) setLegalConsentError(null);
+              }}
+              onChangeImageUsage={setAuthorizedImageUsage}
+              errorMessage={legalConsentError}
+              contextLabel="4. Proteção de Dados (Angola) & Autorização de Imagem Institucional"
+            />
+
             {errorMsg && (
               <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1148,6 +1236,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg text-stone-900 focus:outline-none focus:border-amber-700"
                 />
               </div>
+
+              {mode === 'logon' && (
+                <LegalConsentCheckboxes
+                  idPrefix="auth-logon"
+                  acceptedDataPolicy={acceptedDataPolicy}
+                  authorizedImageUsage={authorizedImageUsage}
+                  onChangeDataPolicy={(checked) => {
+                    setAcceptedDataPolicy(checked);
+                    if (checked) {
+                      setLegalConsentError(null);
+                      setErrorMsg(null);
+                    }
+                  }}
+                  onChangeImageUsage={setAuthorizedImageUsage}
+                  errorMessage={legalConsentError}
+                  contextLabel="Proteção de Dados (Angola) & Autorização de Imagem Ilu"
+                />
+              )}
 
               {errorMsg && (
                 <p className="text-xs text-red-700 font-medium">{errorMsg}</p>

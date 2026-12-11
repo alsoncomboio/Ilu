@@ -72,6 +72,7 @@ import {
   mergeCampaignsIntoHeroSlides,
   reserveRoomSlotsAtomically,
   normalizeSafeExternalUrl,
+  buildSocialProfileExternalUrl,
   INITIAL_GRADUATION_LEVELS,
   addGraduationLevel,
   removeGraduationLevel,
@@ -80,6 +81,7 @@ import {
   toggleTestimonialHomeFeature,
   INITIAL_FAQ_ITEMS,
   toggleFaqItemPublished,
+  buildSeoMetadataForView,
   STORE_ARTICLE_SPECIALTIES,
   DEFAULT_ADMIN_GOOGLE_EMAIL,
   DEFAULT_ADMIN_GOOGLE_SESSION,
@@ -92,6 +94,7 @@ import {
   type SocialAuthProviderId,
   type SiteInstitutionalContent,
   type CollaboratorAccount,
+  type LegalConsentRecord,
   type StoreArticleSpecialty,
   type RoomReservation,
   type RoomReservationServiceType,
@@ -309,7 +312,10 @@ export default function App() {
         if (
           merged.brandLogoUrl &&
           (merged.brandLogoUrl.includes('%23D97706') ||
-            merged.brandLogoUrl.includes('#D97706'))
+            merged.brandLogoUrl.includes('#D97706') ||
+            (merged.brandLogoUrl.startsWith('data:image/svg+xml') &&
+              merged.brandLogoUrl.includes('rx%3D%2226%22') &&
+              merged.brandLogoUrl.includes('%23151E29')))
         ) {
           merged.brandLogoUrl = DEFAULT_ILU_LOGO_DATA_URL;
         }
@@ -345,17 +351,92 @@ export default function App() {
     }
   }, [campaigns]);
 
+  useEffect(() => {
+    const resolvedSection =
+      activeTab === 'loja' ? activeStoreSection : activeTab;
+    const seo = buildSeoMetadataForView({
+      section: resolvedSection,
+      siteContent,
+      faqItems,
+      pageOrigin: window.location.origin,
+      pagePathname: window.location.pathname,
+    });
+
+    document.title = seo.title;
+
+    const upsertMeta = (
+      attr: 'name' | 'property',
+      key: string,
+      content: string
+    ) => {
+      let tag = document.head.querySelector<HTMLMetaElement>(
+        `meta[${attr}="${key}"]`
+      );
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attr, key);
+        document.head.appendChild(tag);
+      }
+      tag.setAttribute('content', content);
+    };
+
+    upsertMeta('name', 'description', seo.description);
+    upsertMeta('name', 'robots', seo.robots);
+    upsertMeta('property', 'og:title', seo.title);
+    upsertMeta('property', 'og:description', seo.description);
+    upsertMeta('property', 'og:url', seo.canonicalUrl);
+    upsertMeta('property', 'og:image', seo.ogImageUrl);
+    upsertMeta('property', 'og:site_name', siteContent.brandName || 'Ilu Academy');
+    upsertMeta('name', 'twitter:title', seo.title);
+    upsertMeta('name', 'twitter:description', seo.description);
+    upsertMeta('name', 'twitter:image', seo.ogImageUrl);
+
+    let canonicalLink = document.head.querySelector<HTMLLinkElement>(
+      'link[rel="canonical"]'
+    );
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', seo.canonicalUrl);
+
+    let jsonLdScript = document.getElementById('ilu-structured-data');
+    if (!jsonLdScript) {
+      jsonLdScript = document.createElement('script');
+      jsonLdScript.id = 'ilu-structured-data';
+      jsonLdScript.setAttribute('type', 'application/ld+json');
+      document.head.appendChild(jsonLdScript);
+    }
+    jsonLdScript.textContent = JSON.stringify(seo.structuredData);
+  }, [activeTab, activeStoreSection, siteContent, faqItems]);
+
   const effectiveHeroSlides = mergeCampaignsIntoHeroSlides(
     heroSlides,
     campaigns,
     HERO_IMAGE_URL
   );
 
-  const safeInstagramUrl = normalizeSafeExternalUrl(siteContent.instagramUrl);
-  const safeFacebookUrl = normalizeSafeExternalUrl(siteContent.facebookUrl);
-  const safeTiktokUrl = normalizeSafeExternalUrl(siteContent.tiktokUrl);
-  const safeYoutubeUrl = normalizeSafeExternalUrl(siteContent.youtubeUrl);
-  const safeLinkedinUrl = normalizeSafeExternalUrl(siteContent.linkedinUrl);
+  const safeInstagramUrl = buildSocialProfileExternalUrl(
+    'instagram',
+    siteContent.instagramUrl
+  );
+  const safeFacebookUrl = buildSocialProfileExternalUrl(
+    'facebook',
+    siteContent.facebookUrl
+  );
+  const safeTiktokUrl = buildSocialProfileExternalUrl(
+    'tiktok',
+    siteContent.tiktokUrl
+  );
+  const safeYoutubeUrl = buildSocialProfileExternalUrl(
+    'youtube',
+    siteContent.youtubeUrl
+  );
+  const safeLinkedinUrl = buildSocialProfileExternalUrl(
+    'linkedin',
+    siteContent.linkedinUrl
+  );
   const safeGoogleMapsUrl = normalizeSafeExternalUrl(siteContent.googleMapsUrl);
   const safePaymentPortalUrl = normalizeSafeExternalUrl(siteContent.paymentPortalUrl);
   const customHeaderExternalLinks = (siteContent.customExternalLinks || []).filter(
@@ -638,7 +719,8 @@ export default function App() {
   const handleDirectSocialSignIn = async (
     provider: SocialAuthProviderId,
     mode: 'login' | 'logon',
-    prefetchedAuthUrl?: string | null
+    prefetchedAuthUrl?: string | null,
+    legalConsents?: LegalConsentRecord
   ): Promise<{ ok: boolean; error?: string; needsFallback?: boolean }> => {
     const providerLabel =
       provider === 'google'
@@ -711,6 +793,7 @@ export default function App() {
                 ? `usr_${provider}_${String(oauthUser.id).slice(0, 24)}`
                 : socialAccount.uid,
               isEnrolled: true,
+              legalConsents,
             });
             finish({ ok: true });
             return;
@@ -772,6 +855,7 @@ export default function App() {
         isEnrolled: true,
         authMethod: provider,
         accountType: 'particular',
+        legalConsents,
       });
       return { ok: true };
     } catch (error: unknown) {
@@ -824,6 +908,7 @@ export default function App() {
       handleOrEmail?: string;
       displayName?: string;
       phone?: string;
+      legalConsents?: LegalConsentRecord;
     }
   ) => {
     const socialAccount = createSocialUserSession({
@@ -853,7 +938,10 @@ export default function App() {
       }
     }
 
-    handleSuccessAuth(socialAccount);
+    handleSuccessAuth({
+      ...socialAccount,
+      legalConsents: options.legalConsents,
+    });
   };
 
   const handleSignOut = async () => {
@@ -1025,6 +1113,7 @@ export default function App() {
     enrolledProfiles?: EnrolledStudentProfile[];
     paymentPeriodId?: PaymentPeriodicityId;
     enrollmentRegime?: EnrollmentRegimeType;
+    legalConsents?: LegalConsentRecord;
   }) => {
     if (!session) {
       setIsCheckoutOpen(false);
@@ -1047,6 +1136,7 @@ export default function App() {
       status: 'aguardando_pagamento',
       erpInvoiceRef: params.multicaixaData.erpDraftNumber,
       createdAtLabel: 'Agora mesmo',
+      legalConsents: params.legalConsents,
     };
 
     setOrders((prev) => [newOrder, ...prev]);
@@ -1056,10 +1146,24 @@ export default function App() {
       (item) => item.product.category === 'mensalidades'
     );
     const enrolledInClass = Boolean(firstClassItem);
-    if (enrolledInClass && session.accountType !== 'institucional') {
+    if (
+      (enrolledInClass && session.accountType !== 'institucional') ||
+      params.legalConsents
+    ) {
       setSession((prev) =>
         prev
-          ? { ...prev, isEnrolled: true, studentId: prev.studentId || 'stu_01' }
+          ? {
+              ...prev,
+              isEnrolled:
+                enrolledInClass && prev.accountType !== 'institucional'
+                  ? true
+                  : prev.isEnrolled,
+              studentId:
+                enrolledInClass && prev.accountType !== 'institucional'
+                  ? prev.studentId || 'stu_01'
+                  : prev.studentId,
+              legalConsents: params.legalConsents || prev.legalConsents,
+            }
           : prev
       );
     }
@@ -1111,7 +1215,9 @@ export default function App() {
             tuitionAmountKwanza: firstClassItem?.product.priceKwanza || 25000,
             daysOverdue: 0,
             insuranceStatusLabel: `Seguro Anual Ativo · ${periodTag} (Cobrança Automatizada)`,
-            progressNotes: `1ª Matrícula registada (${prof.birthDateOrAge} · Doc: ${prof.documentId}).`,
+            progressNotes: `1ª Matrícula registada (${prof.birthDateOrAge} · Doc: ${prof.documentId}) · Lei 22/11: Aceite · Imagem Ilu: ${
+              params.legalConsents?.authorizedImageUsage ? 'Autorizada' : 'Não autorizada'
+            }.`,
           });
         });
         return additions.length > 0 ? [...additions, ...prev] : prev;
@@ -1552,7 +1658,7 @@ export default function App() {
                 <img
                   src={siteContent.brandLogoUrl || DEFAULT_ILU_LOGO_DATA_URL}
                   alt="Logo Ilu"
-                  className="w-9 h-9 rounded-lg object-contain bg-stone-900 border border-stone-300 p-0.5 shadow-2xs group-hover:border-amber-600 transition-colors shrink-0"
+                  className="h-12 w-auto max-w-[160px] object-contain group-hover:opacity-90 transition-opacity shrink-0"
                 />
               </a>
 

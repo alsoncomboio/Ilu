@@ -19,6 +19,7 @@ import {
   formatKwanza,
   calculateEnrollmentCheckoutBreakdown,
   validateFirstEnrollmentProfiles,
+  validateLegalConsents,
   generateMulticaixaReference,
   ENROLLMENT_FEE_KWANZA,
   ANNUAL_INSURANCE_FEE_KWANZA,
@@ -30,7 +31,9 @@ import {
   type UserSessionAccount,
   type PaymentPeriodicityId,
   type EnrolledStudentProfile,
+  type LegalConsentRecord,
 } from '../utils/academyLogic';
+import { LegalConsentCheckboxes } from './LegalConsentCheckboxes';
 
 interface CheckoutDrawerProps {
   isOpen: boolean;
@@ -51,6 +54,7 @@ interface CheckoutDrawerProps {
     enrolledProfiles?: EnrolledStudentProfile[];
     paymentPeriodId?: PaymentPeriodicityId;
     enrollmentRegime?: EnrollmentRegimeType;
+    legalConsents?: LegalConsentRecord;
   }) => void;
 }
 
@@ -137,12 +141,20 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     },
   ]);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [acceptedDataPolicy, setAcceptedDataPolicy] = useState<boolean>(
+    Boolean(session?.legalConsents?.acceptedDataProtectionPolicy)
+  );
+  const [authorizedImageUsage, setAuthorizedImageUsage] = useState<boolean>(
+    Boolean(session?.legalConsents?.authorizedImageUsage)
+  );
+  const [legalConsentError, setLegalConsentError] = useState<string | null>(null);
   const [issuedRef, setIssuedRef] = useState<MulticaixaReferenceData | null>(null);
   const [confirmedReceipt, setConfirmedReceipt] = useState<{
     reference: string;
     entity: string;
     amount: number;
     erpInvoice: string;
+    legalConsents?: LegalConsentRecord;
   } | null>(null);
 
   const activeRegime = externalRegime ?? internalRegime;
@@ -182,6 +194,10 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     if (session) {
       setCustomerName(session.displayName);
       setCustomerPhone(session.phone);
+      if (session.legalConsents) {
+        setAcceptedDataPolicy(Boolean(session.legalConsents.acceptedDataProtectionPolicy));
+        setAuthorizedImageUsage(Boolean(session.legalConsents.authorizedImageUsage));
+      }
       setStudentProfiles((prev) =>
         prev.map((p, idx) =>
           idx === 0 && !p.fullName.trim()
@@ -269,6 +285,19 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     }
     if (cartItems.length === 0) return;
 
+    const consentCheck = validateLegalConsents({
+      acceptedDataProtectionPolicy: acceptedDataPolicy,
+      authorizedImageUsage,
+    });
+    if (!consentCheck.valid) {
+      setLegalConsentError(
+        consentCheck.error ||
+          'Aceite as Políticas de Proteção de Dados (Lei n.º 22/11) para continuar.'
+      );
+      return;
+    }
+    setLegalConsentError(null);
+
     if (breakdown.hasClassEnrollment && activeRegime === 'primeira_matricula') {
       const validation = validateFirstEnrollmentProfiles({
         enrollmentRegime: activeRegime,
@@ -336,6 +365,18 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
         ? studentProfiles[0].guardianPhone.trim()
         : customerPhone.trim();
 
+    const consentCheck = validateLegalConsents({
+      acceptedDataProtectionPolicy: acceptedDataPolicy,
+      authorizedImageUsage,
+    });
+    if (!consentCheck.valid || !consentCheck.record) {
+      setLegalConsentError(
+        consentCheck.error ||
+          'Aceite as Políticas de Proteção de Dados (Lei n.º 22/11) para confirmar.'
+      );
+      return;
+    }
+
     onCompleteOrder({
       customerName: primaryName,
       customerPhone: primaryPhone,
@@ -347,6 +388,7 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
           : undefined,
       paymentPeriodId: breakdown.hasClassEnrollment ? paymentPeriodId : undefined,
       enrollmentRegime: breakdown.hasClassEnrollment ? activeRegime : undefined,
+      legalConsents: consentCheck.record,
     });
 
     setConfirmedReceipt({
@@ -354,6 +396,7 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
       entity: issuedRef.entity,
       amount: issuedRef.amountKwanza,
       erpInvoice: issuedRef.erpDraftNumber,
+      legalConsents: consentCheck.record,
     });
     setIssuedRef(null);
   };
@@ -416,6 +459,28 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                   <span className="text-stone-500">REGISTO ERP / FATURAÇÃO:</span>
                   <span className="font-bold text-stone-800">{confirmedReceipt.erpInvoice}</span>
                 </div>
+                {confirmedReceipt.legalConsents && (
+                  <>
+                    <div className="flex justify-between pt-1.5 border-t border-emerald-100">
+                      <span className="text-stone-500">PROTEÇÃO DE DADOS (LEI 22/11):</span>
+                      <span className="font-bold text-emerald-700">Aceite</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">UTILIZAÇÃO DE IMAGEM ILU:</span>
+                      <span
+                        className={`font-bold ${
+                          confirmedReceipt.legalConsents.authorizedImageUsage
+                            ? 'text-emerald-700'
+                            : 'text-stone-600'
+                        }`}
+                      >
+                        {confirmedReceipt.legalConsents.authorizedImageUsage
+                          ? 'Autorizada'
+                          : 'Não autorizada'}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
               <p className="text-xs text-stone-600 leading-relaxed">
                 Pode concluir o pagamento no aplicativo Multicaixa Express ou em qualquer ATM em
@@ -1145,6 +1210,19 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                         </div>
                       </>
                     )}
+
+                    <LegalConsentCheckboxes
+                      idPrefix="checkout"
+                      acceptedDataPolicy={acceptedDataPolicy}
+                      authorizedImageUsage={authorizedImageUsage}
+                      onChangeDataPolicy={(checked) => {
+                        setAcceptedDataPolicy(checked);
+                        if (checked) setLegalConsentError(null);
+                      }}
+                      onChangeImageUsage={setAuthorizedImageUsage}
+                      errorMessage={legalConsentError}
+                      contextLabel="Política de Proteção de Dados (Angola) & Autorização de Imagem"
+                    />
 
                     {!issuedRef && (
                       <button

@@ -48,6 +48,12 @@ export interface OrderRecord {
   status: 'aguardando_pagamento' | 'pago' | 'cancelado';
   erpInvoiceRef: string;
   createdAtLabel: string;
+  legalConsents?: {
+    acceptedDataProtectionPolicy: boolean;
+    authorizedImageUsage: boolean;
+    acceptedAtIso: string;
+    legalFrameworkRef: string;
+  };
 }
 
 interface StudentAreaViewProps {

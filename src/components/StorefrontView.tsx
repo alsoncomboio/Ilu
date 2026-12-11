@@ -65,6 +65,7 @@ import {
   FAQ_CATEGORIES,
   INITIAL_FAQ_ITEMS,
   filterFaqItems,
+  getProductGalleryImages,
   type ProductItem,
   type UserSessionAccount,
   type WellnessPillarId,
@@ -600,6 +601,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   // Per-article inline size selection for uniforms & footwear
   const [selectedSizeByArticle, setSelectedSizeByArticle] = useState<Record<string, string>>({});
+  const [activeImageIndexByArticle, setActiveImageIndexByArticle] = useState<
+    Record<string, number>
+  >({});
 
   // Uniform Customizer State
   const [customizingProduct, setCustomizingProduct] = useState<ProductItem | null>(null);
@@ -4046,6 +4050,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           {filteredArticles.map((article) => {
             const isAdded = recentlyAddedId === article.id;
             const currentSize = getChosenSizeForArticle(article);
+            const articleImages = getProductGalleryImages(article);
+            const activeImgIdx = Math.min(
+              activeImageIndexByArticle[article.id] || 0,
+              Math.max(0, articleImages.length - 1)
+            );
+            const currentArticleImageUrl =
+              articleImages[activeImgIdx] || article.imageUrl;
+            const imageFailureKey = `${article.id}_${activeImgIdx}`;
 
             return (
               <article
@@ -4054,13 +4066,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               >
                 <div>
                   <div className="aspect-[16/9] bg-stone-100 relative overflow-hidden border-b border-stone-100">
-                    {!failedImages[article.id] ? (
+                    {!failedImages[imageFailureKey] ? (
                       <img
-                        src={article.imageUrl}
-                        alt={article.name}
+                        src={currentArticleImageUrl}
+                        alt={`${article.name}${
+                          articleImages.length > 1
+                            ? ` — Foto ${activeImgIdx + 1} de ${articleImages.length}`
+                            : ''
+                        }`}
                         referrerPolicy="no-referrer"
                         onError={() =>
-                          setFailedImages((prev) => ({ ...prev, [article.id]: true }))
+                          setFailedImages((prev) => ({
+                            ...prev,
+                            [imageFailureKey]: true,
+                          }))
                         }
                         className="w-full h-full object-cover"
                       />
@@ -4069,7 +4088,81 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         {article.name}
                       </div>
                     )}
+
+                    {articleImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Imagem anterior de ${article.name}`}
+                          onClick={() =>
+                            setActiveImageIndexByArticle((prev) => ({
+                              ...prev,
+                              [article.id]:
+                                activeImgIdx === 0
+                                  ? articleImages.length - 1
+                                  : activeImgIdx - 1,
+                            }))
+                          }
+                          className="absolute left-2 top-1/2 -translate-y-1/2 p-1 rounded-full bg-stone-950/70 hover:bg-stone-950 text-white transition-colors"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Próxima imagem de ${article.name}`}
+                          onClick={() =>
+                            setActiveImageIndexByArticle((prev) => ({
+                              ...prev,
+                              [article.id]: (activeImgIdx + 1) % articleImages.length,
+                            }))
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full bg-stone-950/70 hover:bg-stone-950 text-white transition-colors"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-stone-950/75 text-white text-[10px] font-mono font-semibold">
+                          {activeImgIdx + 1} / {articleImages.length}
+                        </span>
+                      </>
+                    )}
                   </div>
+
+                  {articleImages.length > 1 && (
+                    <div
+                      role="group"
+                      aria-label={`Galeria de fotos de ${article.name}`}
+                      className="px-4 pt-2.5 flex items-center gap-1.5"
+                    >
+                      {articleImages.map((imgUrl, idx) => {
+                        const isCurrentThumb = idx === activeImgIdx;
+                        return (
+                          <button
+                            key={`${article.id}_thumb_${idx}`}
+                            type="button"
+                            aria-label={`Ver imagem ${idx + 1} de ${article.name}`}
+                            aria-pressed={isCurrentThumb}
+                            onClick={() =>
+                              setActiveImageIndexByArticle((prev) => ({
+                                ...prev,
+                                [article.id]: idx,
+                              }))
+                            }
+                            className={`h-9 w-12 rounded overflow-hidden border-2 transition-all bg-stone-100 shrink-0 ${
+                              isCurrentThumb
+                                ? 'border-amber-600 ring-1 ring-amber-500/40'
+                                : 'border-stone-200 opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`${article.name} miniatura ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <div className="p-5 space-y-2.5">
                     <div className="flex items-center justify-between text-xs text-stone-500">

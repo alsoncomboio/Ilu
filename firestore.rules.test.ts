@@ -41,6 +41,7 @@ import {
   filterStoreArticlesBySpecialty,
   normalizeSafeExternalUrl,
   buildWhatsAppExternalUrl,
+  buildSocialProfileExternalUrl,
   buildErpSyncPayload,
   buildErpCampaignPricingRules,
   buildCarouselSlideFromCampaign,
@@ -67,6 +68,17 @@ import {
   filterFaqItems,
   createFaqItemRecord,
   toggleFaqItemPublished,
+  ANGOLA_DATA_PROTECTION_LAW_REF,
+  validateLegalConsents,
+  MAX_PRODUCT_IMAGES,
+  getProductGalleryImages,
+  addProductImage,
+  updateProductImageAt,
+  removeProductImageAt,
+  setPrimaryProductImage,
+  buildCampaignShareUrl,
+  buildCampaignSocialShareKit,
+  buildSeoMetadataForView,
   ERP_PROVIDER_PRESETS,
   type ProductItem,
   type CollaboratorAccount,
@@ -1558,6 +1570,274 @@ test('FAQ (Perguntas Frequentes): Categorias, Pesquisa Instantânea, Criação &
   assert.equal(toggledList[0]!.published, false);
   const visibleAfterToggle = filterFaqItems(toggledList, 'todas', '', false);
   assert.equal(visibleAfterToggle.length, INITIAL_FAQ_ITEMS.length - 1);
+
+  // Social profile handle & URL auto-formatting
+  assert.equal(
+    buildSocialProfileExternalUrl('instagram', '@ilu.academy.ao'),
+    'https://www.instagram.com/ilu.academy.ao'
+  );
+  assert.equal(
+    buildSocialProfileExternalUrl('tiktok', 'ilu.academy.ao'),
+    'https://www.tiktok.com/@ilu.academy.ao'
+  );
+  assert.equal(
+    buildSocialProfileExternalUrl('facebook', 'facebook.com/iluacademy.ao'),
+    'https://facebook.com/iluacademy.ao'
+  );
+  assert.equal(
+    buildSocialProfileExternalUrl('youtube', '@iluacademy'),
+    'https://www.youtube.com/@iluacademy'
+  );
+  assert.equal(
+    buildSocialProfileExternalUrl('linkedin', 'ilu-academy'),
+    'https://www.linkedin.com/company/ilu-academy'
+  );
+  assert.equal(
+    buildSocialProfileExternalUrl('instagram', 'javascript:alert(1)'),
+    null
+  );
 });
+
+test('Business Logic: Angolan Data Protection Policy (Lei n.º 22/11) and Ilu Image Usage Consent validation', () => {
+  assert.match(ANGOLA_DATA_PROTECTION_LAW_REF, /Lei n\.º 22\/11/);
+  assert.match(ANGOLA_DATA_PROTECTION_LAW_REF, /Angola/i);
+
+  // Rejects when Angolan data protection policy is not accepted (even if image usage is checked)
+  const missingDataPolicy = validateLegalConsents({
+    acceptedDataProtectionPolicy: false,
+    authorizedImageUsage: true,
+  });
+  assert.equal(missingDataPolicy.valid, false);
+  assert.match(missingDataPolicy.error || '', /Lei n\.º 22\/11/);
+
+  // Accepts when data protection policy is checked and image usage is authorized
+  const fullConsent = validateLegalConsents({
+    acceptedDataProtectionPolicy: true,
+    authorizedImageUsage: true,
+    acceptedAtIso: '2026-12-11T10:00:00.000Z',
+  });
+  assert.equal(fullConsent.valid, true);
+  assert.equal(fullConsent.record?.acceptedDataProtectionPolicy, true);
+  assert.equal(fullConsent.record?.authorizedImageUsage, true);
+  assert.equal(fullConsent.record?.acceptedAtIso, '2026-12-11T10:00:00.000Z');
+  assert.equal(fullConsent.record?.legalFrameworkRef, ANGOLA_DATA_PROTECTION_LAW_REF);
+
+  // Accepts when data protection policy is checked and image usage is declined (explicit optional consent)
+  const dataOnlyConsent = validateLegalConsents({
+    acceptedDataProtectionPolicy: true,
+    authorizedImageUsage: false,
+  });
+  assert.equal(dataOnlyConsent.valid, true);
+  assert.equal(dataOnlyConsent.record?.acceptedDataProtectionPolicy, true);
+  assert.equal(dataOnlyConsent.record?.authorizedImageUsage, false);
+});
+
+test('Business Logic: Article Multi-Image Gallery supports up to 5 images per article with primary sync', () => {
+  assert.equal(MAX_PRODUCT_IMAGES, 5);
+
+  // Fallback to single imageUrl when imageUrls is absent
+  const initialGallery = getProductGalleryImages(sampleUniform);
+  assert.equal(initialGallery.length, 1);
+  assert.equal(initialGallery[0], sampleUniform.imageUrl);
+
+  // Add images up to 5
+  let imgs = initialGallery;
+  for (let i = 2; i <= 5; i++) {
+    const added = addProductImage(imgs, `https://cdn.ilu.ao/uniform-${i}.jpg`);
+    assert.equal(added.ok, true);
+    imgs = added.images;
+  }
+  assert.equal(imgs.length, 5);
+
+  // Reject 6th image
+  const sixth = addProductImage(imgs, 'https://cdn.ilu.ao/uniform-6.jpg');
+  assert.equal(sixth.ok, false);
+  assert.equal(sixth.images.length, 5);
+  assert.match(sixth.error || '', /5 imagens/);
+
+  // Update specific slot & promote slot 3 to primary (index 0)
+  const replaced = updateProductImageAt(imgs, 2, 'https://cdn.ilu.ao/uniform-3-hd.jpg');
+  assert.equal(replaced[2], 'https://cdn.ilu.ao/uniform-3-hd.jpg');
+
+  const promoted = setPrimaryProductImage(replaced, 2);
+  assert.equal(promoted[0], 'https://cdn.ilu.ao/uniform-3-hd.jpg');
+  assert.equal(promoted.length, 5);
+
+  // Remove image works down to 1, blocks removing last remaining photo
+  const afterRemove = removeProductImageAt(promoted, 4);
+  assert.equal(afterRemove.ok, true);
+  assert.equal(afterRemove.images.length, 4);
+
+  const blockLastRemove = removeProductImageAt(['https://cdn.ilu.ao/only.jpg'], 0);
+  assert.equal(blockLastRemove.ok, false);
+  assert.equal(blockLastRemove.images.length, 1);
+
+  // updateSiteProductContent caps imageUrls at 5 and syncs imageUrl to primary imageUrls[0]
+  const updatedCatalog = updateSiteProductContent([sampleUniform], sampleUniform.id, {
+    imageUrls: [
+      'https://cdn.ilu.ao/cover.jpg',
+      'https://cdn.ilu.ao/side.jpg',
+      'https://cdn.ilu.ao/back.jpg',
+      'https://cdn.ilu.ao/detail.jpg',
+      'https://cdn.ilu.ao/worn.jpg',
+      'https://cdn.ilu.ao/extra-ignored.jpg',
+    ],
+  });
+  assert.equal(updatedCatalog[0]!.imageUrl, 'https://cdn.ilu.ao/cover.jpg');
+  assert.equal(updatedCatalog[0]!.imageUrls?.length, 5);
+  assert.deepEqual(getProductGalleryImages(updatedCatalog[0]!), [
+    'https://cdn.ilu.ao/cover.jpg',
+    'https://cdn.ilu.ao/side.jpg',
+    'https://cdn.ilu.ao/back.jpg',
+    'https://cdn.ilu.ao/detail.jpg',
+    'https://cdn.ilu.ao/worn.jpg',
+  ]);
+});
+
+test('Business Logic: Campaign Social Share Kit builds tailored captions, hashtags, links & WhatsApp/Facebook intents', () => {
+  const sampleCampaign = {
+    id: 'camp_regresso',
+    name: 'Regresso às Aulas',
+    discountPercent: 25,
+    scopeDescription: 'sobre o pacote seleccionado',
+    isActive: true,
+    publishToCarousel: true,
+    promoCode: 'ilu25',
+    startsAt: '2026-09-01',
+    endsAt: '2026-09-30',
+    headline: 'Regresso às Aulas com 25% OFF',
+    carouselMessage: 'Inscreva-se nas turmas de Capoeira, Ballet e Danças Urbanas no Kilamba.',
+    ctaLabel: 'Garantir Vaga',
+    ctaTarget: '#pacotes-mensalidade' as const,
+    imageUrl: 'https://cdn.ilu.ao/regresso.jpg',
+  };
+
+  const siteMeta = {
+    brandName: 'Ilu Academy',
+    locationAddress: 'Centralidade do Kilamba, Luanda',
+    whatsappContact: '+244 923 456 789',
+    instagramUrl: '@ilu.academy.ao',
+    facebookUrl: 'facebook.com/iluacademy.ao',
+    tiktokUrl: '@ilu.academy.ao',
+  };
+
+  const shareUrl = buildCampaignShareUrl(sampleCampaign, 'https://iluacademy.vercel.app/');
+  assert.equal(
+    shareUrl,
+    'https://iluacademy.vercel.app/?campanha=camp_regresso&promo=ILU25#pacotes-mensalidade'
+  );
+
+  // External campaign target uses safe URL and rejects javascript: injection
+  const externalSafeUrl = buildCampaignShareUrl({
+    ...sampleCampaign,
+    ctaTarget: 'external',
+    externalUrl: 'https://www.instagram.com/ilu.academy.ao',
+  });
+  assert.equal(externalSafeUrl, 'https://www.instagram.com/ilu.academy.ao');
+
+  const externalUnsafeFallback = buildCampaignShareUrl(
+    {
+      ...sampleCampaign,
+      ctaTarget: 'external',
+      externalUrl: 'javascript:alert(1)',
+    },
+    'https://iluacademy.ao'
+  );
+  assert.equal(
+    externalUnsafeFallback,
+    'https://iluacademy.ao/?campanha=camp_regresso&promo=ILU25#pacotes-mensalidade'
+  );
+
+  const kit = buildCampaignSocialShareKit(
+    sampleCampaign,
+    siteMeta,
+    'https://iluacademy.vercel.app',
+    new Date('2026-09-10T12:00:00Z')
+  );
+
+  assert.equal(kit.campaignUrl, shareUrl);
+  assert.equal(kit.imageUrl, 'https://cdn.ilu.ao/regresso.jpg');
+  assert.ok(kit.hashtags.includes('#IluAcademy'));
+  assert.ok(kit.hashtags.includes('#RegressoasAulas'));
+  assert.ok(kit.hashtags.includes('#PromocaoLuanda'));
+
+  // All 4 platforms include core campaign info
+  assert.match(kit.captions.instagram, /Regresso às Aulas com 25% OFF/);
+  assert.match(kit.captions.instagram, /25% OFF/);
+  assert.match(kit.captions.instagram, /ILU25/);
+  assert.match(kit.captions.instagram, /\+244 923 456 789/);
+  assert.match(kit.captions.instagram, /#IluAcademy/);
+
+  assert.match(kit.captions.facebook, /ILU25/);
+  assert.match(kit.captions.facebook, /iluacademy\.vercel\.app/);
+
+  assert.match(kit.captions.whatsapp, /\*Regresso às Aulas com 25% OFF\*/);
+  assert.match(kit.captions.whatsapp, /\*ILU25\*/);
+
+  assert.match(kit.captions.tiktok, /-25%/);
+  assert.match(kit.captions.tiktok, /ILU25/);
+
+  // Share intents are well-formed
+  assert.ok(kit.shareIntents.whatsappUrl.startsWith('https://wa.me/?text='));
+  assert.ok(
+    kit.shareIntents.facebookShareUrl.startsWith(
+      'https://www.facebook.com/sharer/sharer.php?u='
+    )
+  );
+  assert.equal(
+    kit.shareIntents.instagramProfileUrl,
+    'https://www.instagram.com/ilu.academy.ao'
+  );
+  assert.equal(
+    kit.shareIntents.tiktokProfileUrl,
+    'https://www.tiktok.com/@ilu.academy.ao'
+  );
+});
+
+test('SEO Metadata & Schema.org JSON-LD: Generates branded titles, descriptions, canonical URLs & LocalBusiness + FAQPage graph', () => {
+  const siteMeta = {
+    brandName: 'Ilu Academy',
+    locationAddress: 'Centralidade do Kilamba, Bloco S, Loja 4, Luanda',
+    whatsappContact: '+244 923 410 882',
+    instagramUrl: '@ilu.academy.ao',
+    facebookUrl: 'facebook.com/iluacademy.ao',
+    tiktokUrl: '@ilu.academy.ao',
+    youtubeUrl: 'https://www.youtube.com/@iluacademy',
+  };
+
+  const homeSeo = buildSeoMetadataForView({
+    section: 'ilu',
+    siteContent: siteMeta,
+    faqItems: INITIAL_FAQ_ITEMS,
+    pageOrigin: 'https://iluacademy.vercel.app/',
+    pagePathname: '/',
+  });
+
+  assert.match(homeSeo.title, /^Ilu Academy/);
+  assert.ok(homeSeo.title.length >= 30 && homeSeo.title.length <= 65);
+  assert.ok(homeSeo.description.length >= 120 && homeSeo.description.length <= 165);
+  assert.equal(homeSeo.canonicalUrl, 'https://iluacademy.vercel.app/');
+  assert.equal(homeSeo.ogImageUrl, 'https://iluacademy.vercel.app/og-cover.jpg');
+  assert.equal(homeSeo.robots, 'index, follow');
+
+  const graph = (homeSeo.structuredData as { '@graph': Array<Record<string, unknown>> })['@graph'];
+  assert.equal(graph.length, 2);
+  assert.equal(graph[0]!['@type'], 'SportsActivityLocation');
+  assert.equal(graph[0]!['name'], 'Ilu Academy');
+  assert.equal(graph[0]!['telephone'], '+244 923 410 882');
+  assert.ok(Array.isArray(graph[0]!['sameAs']) && (graph[0]!['sameAs'] as string[]).length === 4);
+  assert.equal(graph[1]!['@type'], 'FAQPage');
+  assert.ok(Array.isArray(graph[1]!['mainEntity']) && (graph[1]!['mainEntity'] as unknown[]).length === INITIAL_FAQ_ITEMS.length);
+
+  // Store & FAQ views have tailored titles; Admin/Student views set noindex
+  const lojaSeo = buildSeoMetadataForView({ section: 'uniformes', siteContent: siteMeta });
+  assert.match(lojaSeo.title, /Loja Oficial/);
+  assert.equal(lojaSeo.robots, 'index, follow');
+
+  const adminSeo = buildSeoMetadataForView({ section: 'admin', siteContent: siteMeta });
+  assert.equal(adminSeo.robots, 'noindex, nofollow');
+});
+
+
 
 

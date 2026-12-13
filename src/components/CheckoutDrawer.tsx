@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Trash2,
@@ -14,11 +14,17 @@ import {
   Users,
   Calendar,
   RefreshCw,
+  Upload,
+  FileText,
+  User,
+  UserCheck,
 } from 'lucide-react';
 import {
   formatKwanza,
   calculateEnrollmentCheckoutBreakdown,
-  validateFirstEnrollmentProfiles,
+  validateCheckoutEnrollmentProfiles,
+  calculateAgeFromBirthDate,
+  validateIdentityDocumentFile,
   validateLegalConsents,
   generateMulticaixaReference,
   ENROLLMENT_FEE_KWANZA,
@@ -31,6 +37,7 @@ import {
   type UserSessionAccount,
   type PaymentPeriodicityId,
   type EnrolledStudentProfile,
+  type UploadedIdentityDocument,
   type LegalConsentRecord,
 } from '../utils/academyLogic';
 import { LegalConsentCheckboxes } from './LegalConsentCheckboxes';
@@ -43,6 +50,8 @@ interface CheckoutDrawerProps {
   defaultCustomerName: string;
   enrollmentRegime?: EnrollmentRegimeType;
   onChangeEnrollmentRegime?: (regime: EnrollmentRegimeType) => void;
+  paymentPeriodId?: PaymentPeriodicityId;
+  onChangePaymentPeriodId?: (periodId: PaymentPeriodicityId) => void;
   onUpdateQuantity: (cartItemId: string, delta: number) => void;
   onRemoveItem: (cartItemId: string) => void;
   onRequestAuthForCheckout: (mode: 'login' | 'logon') => void;
@@ -103,6 +112,8 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
   defaultCustomerName,
   enrollmentRegime: externalRegime,
   onChangeEnrollmentRegime,
+  paymentPeriodId: externalPeriodId,
+  onChangePaymentPeriodId,
   onUpdateQuantity,
   onRemoveItem,
   onRequestAuthForCheckout,
@@ -116,9 +127,9 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
   );
   const [internalRegime, setInternalRegime] =
     useState<EnrollmentRegimeType>('primeira_matricula');
-  const [paymentPeriodId, setPaymentPeriodId] =
+  const [internalPeriodId, setInternalPeriodId] =
     useState<PaymentPeriodicityId>('mensal');
-  const [renewalStudentsCount, setRenewalStudentsCount] = useState<number>(1);
+  const paymentPeriodId = externalPeriodId ?? internalPeriodId;
   const [daysOverdue, setDaysOverdue] = useState<number>(0);
 
   const hasMinorPlanInCart = cartItems.some(
@@ -130,16 +141,36 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
   const [studentProfiles, setStudentProfiles] = useState<EnrolledStudentProfile[]>(() => [
     {
       id: 'stu_prof_1',
-      fullName: session?.displayName || defaultCustomerName || '',
-      birthDateOrAge: hasMinorPlanInCart ? '8 anos' : '24 anos',
-      documentId: '005482910LA042',
+      fullName: hasMinorPlanInCart
+        ? ''
+        : session?.displayName || defaultCustomerName || '',
+      birthDate: '',
+      birthDateOrAge: '',
+      documentId: '',
+      studentBiCopy: null,
       isMinor: hasMinorPlanInCart,
-      guardianName: hasMinorPlanInCart ? 'Encarregado de Educação' : '',
+      guardianName: hasMinorPlanInCart
+        ? session?.displayName || defaultCustomerName || ''
+        : '',
+      guardianDocumentId: '',
+      guardianBirthDate: '',
       guardianPhone: session?.phone || '+244 923 410 882',
-      guardianEmail: session?.email || 'familia@ilu.ao',
+      guardianEmail: session?.email || '',
       guardianRelation: 'Pai / Mãe',
+      guardianBiCopy: null,
     },
   ]);
+  const [uploadErrorByField, setUploadErrorByField] = useState<Record<string, string>>({});
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
+    };
+  }, []);
+
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [acceptedDataPolicy, setAcceptedDataPolicy] = useState<boolean>(
     Boolean(session?.legalConsents?.acceptedDataProtectionPolicy)
@@ -154,17 +185,22 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     entity: string;
     amount: number;
     erpInvoice: string;
+    responsibleLabel?: string;
+    studentsLabel?: string;
+    biCopiesCount?: number;
     legalConsents?: LegalConsentRecord;
   } | null>(null);
 
   const activeRegime = externalRegime ?? internalRegime;
+  const isFirstEnrollment = activeRegime === 'primeira_matricula';
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const classCartUnits = cartItems
     .filter((i) => i.product.category === 'mensalidades')
     .reduce((acc, i) => acc + Math.max(1, i.quantity), 0);
 
   // Sync studentProfiles count if classCartUnits increases above studentProfiles.length
-  React.useEffect(() => {
+  useEffect(() => {
     if (classCartUnits > studentProfiles.length) {
       setStudentProfiles((prev) => {
         const next = [...prev];
@@ -173,24 +209,48 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
           next.push({
             id: `stu_prof_${Date.now()}_${idx}`,
             fullName: '',
+            birthDate: '',
             birthDateOrAge: '',
             documentId: '',
+            studentBiCopy: null,
             isMinor: hasMinorPlanInCart,
             guardianName: prev[0]?.guardianName || '',
+            guardianDocumentId: prev[0]?.guardianDocumentId || '',
+            guardianBirthDate: prev[0]?.guardianBirthDate || '',
             guardianPhone: prev[0]?.guardianPhone || customerPhone,
             guardianEmail: prev[0]?.guardianEmail || session?.email || '',
-            guardianRelation: 'Pai / Mãe',
+            guardianRelation: prev[0]?.guardianRelation || 'Pai / Mãe',
+            guardianBiCopy: prev[0]?.guardianBiCopy || null,
           });
         }
         return next;
       });
     }
-    if (classCartUnits > renewalStudentsCount) {
-      setRenewalStudentsCount(classCartUnits);
-    }
-  }, [classCartUnits, hasMinorPlanInCart, customerPhone, session?.email, studentProfiles.length, renewalStudentsCount]);
+  }, [classCartUnits, hasMinorPlanInCart, customerPhone, session?.email, studentProfiles.length]);
 
-  React.useEffect(() => {
+  // Auto-align first untouched profile's minor toggle when a minor/adult plan is added
+  useEffect(() => {
+    setStudentProfiles((prev) =>
+      prev.map((p, idx) => {
+        if (idx !== 0 || p.birthDate) return p;
+        if (p.isMinor === hasMinorPlanInCart) return p;
+        return {
+          ...p,
+          isMinor: hasMinorPlanInCart,
+          guardianName:
+            hasMinorPlanInCart && !p.guardianName
+              ? session?.displayName || defaultCustomerName || ''
+              : p.guardianName,
+          guardianEmail:
+            hasMinorPlanInCart && !p.guardianEmail
+              ? session?.email || ''
+              : p.guardianEmail,
+        };
+      })
+    );
+  }, [hasMinorPlanInCart, session?.displayName, session?.email, defaultCustomerName]);
+
+  useEffect(() => {
     if (session) {
       setCustomerName(session.displayName);
       setCustomerPhone(session.phone);
@@ -199,11 +259,18 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
         setAuthorizedImageUsage(Boolean(session.legalConsents.authorizedImageUsage));
       }
       setStudentProfiles((prev) =>
-        prev.map((p, idx) =>
-          idx === 0 && !p.fullName.trim()
-            ? { ...p, fullName: session.displayName }
-            : p
-        )
+        prev.map((p, idx) => {
+          if (idx !== 0) return p;
+          if (p.isMinor) {
+            return {
+              ...p,
+              guardianName: p.guardianName?.trim() ? p.guardianName : session.displayName,
+              guardianPhone: p.guardianPhone?.trim() ? p.guardianPhone : session.phone,
+              guardianEmail: p.guardianEmail?.trim() ? p.guardianEmail : session.email,
+            };
+          }
+          return !p.fullName.trim() ? { ...p, fullName: session.displayName } : p;
+        })
       );
     } else {
       setCustomerName(defaultCustomerName);
@@ -232,13 +299,18 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
         {
           id: `stu_prof_${Date.now()}_${idx}`,
           fullName: '',
+          birthDate: '',
           birthDateOrAge: '',
           documentId: '',
+          studentBiCopy: null,
           isMinor: hasMinorPlanInCart,
-          guardianName: prev[0]?.guardianName || customerName,
+          guardianName: prev[0]?.guardianName || (hasMinorPlanInCart ? customerName : ''),
+          guardianDocumentId: prev[0]?.guardianDocumentId || '',
+          guardianBirthDate: prev[0]?.guardianBirthDate || '',
           guardianPhone: prev[0]?.guardianPhone || customerPhone,
           guardianEmail: prev[0]?.guardianEmail || session?.email || '',
-          guardianRelation: 'Pai / Mãe',
+          guardianRelation: prev[0]?.guardianRelation || 'Pai / Mãe',
+          guardianBiCopy: prev[0]?.guardianBiCopy || null,
         },
       ];
     });
@@ -262,12 +334,123 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     );
   };
 
+  const handleStudentBirthDateChange = (profileId: string, birthDate: string) => {
+    const calculatedAge = calculateAgeFromBirthDate(birthDate);
+    setValidationErrors([]);
+    setIssuedRef(null);
+    setStudentProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== profileId) return p;
+        const shouldAutoFlagMinor = calculatedAge !== null && calculatedAge < 18;
+        const nextIsMinor = shouldAutoFlagMinor ? true : p.isMinor;
+        return {
+          ...p,
+          birthDate,
+          birthDateOrAge:
+            calculatedAge !== null ? `${calculatedAge} anos (${birthDate})` : birthDate,
+          isMinor: nextIsMinor,
+          guardianName:
+            shouldAutoFlagMinor && !p.guardianName?.trim()
+              ? session?.displayName || customerName || ''
+              : p.guardianName,
+          guardianPhone:
+            shouldAutoFlagMinor && !p.guardianPhone?.trim()
+              ? session?.phone || customerPhone || ''
+              : p.guardianPhone,
+          guardianEmail:
+            shouldAutoFlagMinor && !p.guardianEmail?.trim()
+              ? session?.email || ''
+              : p.guardianEmail,
+        };
+      })
+    );
+  };
+
+  const handleBiFileChange = (
+    profileId: string,
+    target: 'student' | 'guardian',
+    file: File | null
+  ) => {
+    const fieldKey = `${profileId}_${target}`;
+    setValidationErrors([]);
+    setIssuedRef(null);
+
+    if (!file) return;
+
+    const validation = validateIdentityDocumentFile({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    });
+    if (!validation.valid) {
+      setUploadErrorByField((prev) => ({
+        ...prev,
+        [fieldKey]: validation.error || 'Ficheiro inválido.',
+      }));
+      return;
+    }
+
+    setUploadErrorByField((prev) => {
+      const next = { ...prev };
+      delete next[fieldKey];
+      return next;
+    });
+
+    const previewUrl = URL.createObjectURL(file);
+    objectUrlsRef.current.add(previewUrl);
+
+    const docPayload: UploadedIdentityDocument = {
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      previewUrl,
+    };
+
+    setStudentProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== profileId) return p;
+        const oldUrl =
+          target === 'student' ? p.studentBiCopy?.previewUrl : p.guardianBiCopy?.previewUrl;
+        if (oldUrl && objectUrlsRef.current.has(oldUrl)) {
+          URL.revokeObjectURL(oldUrl);
+          objectUrlsRef.current.delete(oldUrl);
+        }
+        return target === 'student'
+          ? { ...p, studentBiCopy: docPayload }
+          : { ...p, guardianBiCopy: docPayload };
+      })
+    );
+  };
+
+  const handleRemoveBiFile = (profileId: string, target: 'student' | 'guardian') => {
+    setValidationErrors([]);
+    setIssuedRef(null);
+    setStudentProfiles((prev) =>
+      prev.map((p) => {
+        if (p.id !== profileId) return p;
+        const oldUrl =
+          target === 'student' ? p.studentBiCopy?.previewUrl : p.guardianBiCopy?.previewUrl;
+        if (oldUrl && objectUrlsRef.current.has(oldUrl)) {
+          URL.revokeObjectURL(oldUrl);
+          objectUrlsRef.current.delete(oldUrl);
+        }
+        return target === 'student'
+          ? { ...p, studentBiCopy: null }
+          : { ...p, guardianBiCopy: null };
+      })
+    );
+  };
+
+  const formatFileSizeLabel = (bytes: number): string => {
+    if (bytes >= 1024 * 1024) {
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  };
+
   if (!isOpen) return null;
 
-  const effectiveEnrollmentsCount =
-    activeRegime === 'primeira_matricula'
-      ? Math.max(classCartUnits, studentProfiles.length)
-      : Math.max(classCartUnits, renewalStudentsCount);
+  const effectiveEnrollmentsCount = Math.max(classCartUnits, studentProfiles.length);
 
   const breakdown = calculateEnrollmentCheckoutBreakdown({
     items: cartItems,
@@ -298,8 +481,8 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     }
     setLegalConsentError(null);
 
-    if (breakdown.hasClassEnrollment && activeRegime === 'primeira_matricula') {
-      const validation = validateFirstEnrollmentProfiles({
+    if (breakdown.hasClassEnrollment) {
+      const validation = validateCheckoutEnrollmentProfiles({
         enrollmentRegime: activeRegime,
         hasClassEnrollment: breakdown.hasClassEnrollment,
         profiles: studentProfiles,
@@ -311,10 +494,12 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     }
 
     setValidationErrors([]);
-    const primaryCustomer =
-      activeRegime === 'primeira_matricula' && studentProfiles[0]?.fullName.trim()
-        ? studentProfiles[0].fullName.trim()
-        : customerName.trim();
+    const primaryProfile = studentProfiles[0];
+    const primaryCustomer = breakdown.hasClassEnrollment && primaryProfile
+      ? primaryProfile.isMinor
+        ? primaryProfile.guardianName?.trim() || customerName.trim()
+        : primaryProfile.fullName.trim()
+      : customerName.trim();
     if (!primaryCustomer) return;
 
     const seed = `${Date.now()}${breakdown.totalKwanza}`;
@@ -335,18 +520,22 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
       })
       .join(' + ');
 
-    const studentsSummary =
-      breakdown.hasClassEnrollment && activeRegime === 'primeira_matricula'
-        ? ` · Alunos (${studentProfiles.length}): ${studentProfiles
-            .map((p) =>
-              p.isMinor
-                ? `${p.fullName.trim()} [Menor · Enc.: ${p.guardianName?.trim()}]`
-                : p.fullName.trim()
-            )
-            .join(', ')}`
-        : breakdown.hasClassEnrollment && effectiveEnrollmentsCount > 1
-          ? ` · ${effectiveEnrollmentsCount} Inscrições/Renovações`
-          : '';
+    const regimeTag =
+      activeRegime === 'primeira_matricula'
+        ? '1ª Inscrição'
+        : activeRegime === 'renovacao_anual'
+        ? 'Renovação Anual'
+        : 'Renovação Mensal';
+
+    const studentsSummary = breakdown.hasClassEnrollment
+      ? ` · ${regimeTag} (${studentProfiles.length}): ${studentProfiles
+          .map((p) =>
+            p.isMinor
+              ? `${p.fullName.trim()} [Menor · BI ${p.documentId.trim()} · Resp. Enc.: ${p.guardianName?.trim()} (BI ${p.guardianDocumentId?.trim() || '—'})]`
+              : `${p.fullName.trim()} [Adulto · BI ${p.documentId.trim()}]`
+          )
+          .join(', ')}`
+      : '';
 
     const feesSuffix =
       breakdown.associatedFeesSummary.length > 0
@@ -354,15 +543,18 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
         : '';
 
     const summary = `${baseItemsSummary}${studentsSummary}${feesSuffix}`.slice(0, 490);
+    const primaryProfile = studentProfiles[0];
     const primaryName =
-      activeRegime === 'primeira_matricula' && studentProfiles[0]?.fullName.trim()
-        ? studentProfiles[0].fullName.trim()
-        : customerName.trim();
+      breakdown.hasClassEnrollment && primaryProfile
+        ? primaryProfile.isMinor
+          ? `Enc. ${primaryProfile.guardianName?.trim() || customerName.trim()}`.slice(0, 100)
+          : primaryProfile.fullName.trim().slice(0, 100)
+        : customerName.trim().slice(0, 100);
     const primaryPhone =
-      activeRegime === 'primeira_matricula' &&
-      studentProfiles[0]?.isMinor &&
-      studentProfiles[0]?.guardianPhone?.trim()
-        ? studentProfiles[0].guardianPhone.trim()
+      breakdown.hasClassEnrollment &&
+      primaryProfile?.isMinor &&
+      primaryProfile.guardianPhone?.trim()
+        ? primaryProfile.guardianPhone.trim()
         : customerPhone.trim();
 
     const consentCheck = validateLegalConsents({
@@ -377,15 +569,20 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
       return;
     }
 
+    const totalBiCopies = breakdown.hasClassEnrollment
+      ? studentProfiles.reduce(
+          (acc, p) =>
+            acc + (p.studentBiCopy ? 1 : 0) + (p.isMinor && p.guardianBiCopy ? 1 : 0),
+          0
+        )
+      : 0;
+
     onCompleteOrder({
       customerName: primaryName,
       customerPhone: primaryPhone,
       multicaixaData: issuedRef,
       itemsSummary: summary,
-      enrolledProfiles:
-        breakdown.hasClassEnrollment && activeRegime === 'primeira_matricula'
-          ? studentProfiles
-          : undefined,
+      enrolledProfiles: breakdown.hasClassEnrollment ? studentProfiles : undefined,
       paymentPeriodId: breakdown.hasClassEnrollment ? paymentPeriodId : undefined,
       enrollmentRegime: breakdown.hasClassEnrollment ? activeRegime : undefined,
       legalConsents: consentCheck.record,
@@ -396,6 +593,18 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
       entity: issuedRef.entity,
       amount: issuedRef.amountKwanza,
       erpInvoice: issuedRef.erpDraftNumber,
+      responsibleLabel:
+        breakdown.hasClassEnrollment && primaryProfile
+          ? primaryProfile.isMinor
+            ? `${primaryProfile.guardianName?.trim()} (Encarregado de Educação)`
+            : `${primaryProfile.fullName.trim()} (Aluno Adulto)`
+          : customerName.trim(),
+      studentsLabel: breakdown.hasClassEnrollment
+        ? studentProfiles
+            .map((p) => `${p.fullName.trim()} (${p.isMinor ? 'Menor' : 'Adulto'})`)
+            .join(', ')
+        : undefined,
+      biCopiesCount: breakdown.hasClassEnrollment ? totalBiCopies : undefined,
       legalConsents: consentCheck.record,
     });
     setIssuedRef(null);
@@ -459,6 +668,30 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                   <span className="text-stone-500">REGISTO ERP / FATURAÇÃO:</span>
                   <span className="font-bold text-stone-800">{confirmedReceipt.erpInvoice}</span>
                 </div>
+                {confirmedReceipt.responsibleLabel && (
+                  <div className="flex justify-between gap-2 pt-1.5 border-t border-emerald-100">
+                    <span className="text-stone-500 shrink-0">RESPONSÁVEL:</span>
+                    <span className="font-bold text-stone-900 text-right">
+                      {confirmedReceipt.responsibleLabel}
+                    </span>
+                  </div>
+                )}
+                {confirmedReceipt.studentsLabel && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-stone-500 shrink-0">ALUNO(S):</span>
+                    <span className="font-bold text-stone-800 text-right">
+                      {confirmedReceipt.studentsLabel}
+                    </span>
+                  </div>
+                )}
+                {typeof confirmedReceipt.biCopiesCount === 'number' && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-stone-500 shrink-0">CÓPIAS DE BI CARREGADAS:</span>
+                    <span className="font-bold text-emerald-700">
+                      {confirmedReceipt.biCopiesCount} documento(s)
+                    </span>
+                  </div>
+                )}
                 {confirmedReceipt.legalConsents && (
                   <>
                     <div className="flex justify-between pt-1.5 border-t border-emerald-100">
@@ -697,7 +930,8 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                             key={p.id}
                             type="button"
                             onClick={() => {
-                              setPaymentPeriodId(p.id);
+                              setInternalPeriodId(p.id);
+                              onChangePaymentPeriodId?.(p.id);
                               setIssuedRef(null);
                             }}
                             className={`p-2 rounded-lg border text-left transition-colors flex flex-col justify-between ${
@@ -731,55 +965,25 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                     </div>
                   </div>
 
-                  {/* 3. Múltiplas Renovações Counter (when in renewal regime) */}
-                  {activeRegime !== 'primeira_matricula' && (
-                    <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold text-stone-800 inline-flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-amber-800" />
-                          <span>Nº de Alunos na Renovação (Desconto Grupo):</span>
-                        </p>
-                        <p className="text-[11px] text-stone-600">
-                          {breakdown.groupDiscountTierLabel}{' '}
-                          {breakdown.groupDiscountPercent > 0
-                            ? `(-${breakdown.groupDiscountPercent}% aplicado)`
-                            : '(adicione 2+ para desconto Par/Tribo)'}
-                        </p>
-                      </div>
-
-                      <div className="inline-flex items-center bg-white border border-stone-300 rounded-lg">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenewalStudentsCount((prev) =>
-                              Math.max(1, prev - 1)
-                            );
-                            setIssuedRef(null);
-                          }}
-                          aria-label="Reduzir número de renovações"
-                          className="p-1.5 text-stone-700 hover:text-stone-950"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="px-3 text-xs font-mono font-bold">
-                          {effectiveEnrollmentsCount}
+                  {/* 3. Desconto de Grupo sincronizado com a lista de alunos abaixo */}
+                  <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-stone-800 inline-flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-amber-800" />
+                        <span>
+                          {effectiveEnrollmentsCount}{' '}
+                          {effectiveEnrollmentsCount === 1 ? 'Aluno' : 'Alunos'} na{' '}
+                          {isFirstEnrollment ? 'Inscrição' : 'Renovação'}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenewalStudentsCount((prev) =>
-                              Math.max(effectiveEnrollmentsCount, prev) + 1
-                            );
-                            setIssuedRef(null);
-                          }}
-                          aria-label="Adicionar aluno à renovação"
-                          className="p-1.5 text-stone-700 hover:text-stone-950"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      </p>
+                      <p className="text-[11px] text-stone-600">
+                        {breakdown.groupDiscountTierLabel}{' '}
+                        {breakdown.groupDiscountPercent > 0
+                          ? `(-${breakdown.groupDiscountPercent}% aplicado)`
+                          : '(adicione 2+ alunos na ficha abaixo para Par -5% / Tribo -7,5%)'}
+                      </p>
                     </div>
-                  )}
+                  </div>
 
                   {/* Penalização por Atraso > 5 dias (applicable on renewals/monthly tuition) */}
                   {activeRegime !== 'primeira_matricula' && (
@@ -908,19 +1112,25 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                 </div>
               )}
 
-              {/* Mandatory Student & Guardian Form for 1ª Matrícula (Supports Multiple Enrollments) */}
-              {breakdown.hasClassEnrollment && activeRegime === 'primeira_matricula' && (
+              {/* Ficha de Inscrição / Renovação — Aluno Adulto ou Menor (com Encarregado Responsável & Cópias dos BIs) */}
+              {breakdown.hasClassEnrollment && (
                 <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-3">
+                    <div className="space-y-0.5 max-w-md">
                       <h3 className="text-xs font-bold text-stone-900">
-                        Dados Obrigatórios de 1ª Matrícula ({studentProfiles.length}{' '}
-                        {studentProfiles.length === 1 ? 'Aluno' : 'Alunos'})
+                        {isFirstEnrollment
+                          ? `Dados de Inscrição (${studentProfiles.length} ${
+                              studentProfiles.length === 1 ? 'Aluno' : 'Alunos'
+                            })`
+                          : `Dados de Renovação (${studentProfiles.length} ${
+                              studentProfiles.length === 1 ? 'Aluno' : 'Alunos'
+                            })`}
                       </h3>
-                      <p className="text-[11px] text-stone-600">
-                        Para alunos menores de 18 anos é obrigatória a identificação do Encarregado
-                        de Educação. Adicione múltiplos alunos para obter descontos Par (-5%) ou
-                        Tribo (-7,5%).
+                      <p className="text-[11px] text-stone-600 leading-relaxed">
+                        Selecione se a {isFirstEnrollment ? 'inscrição' : 'renovação'} é por{' '}
+                        <strong>Aluno Adulto</strong> ou <strong>Aluno Menor</strong>. Para alunos
+                        menores de 18 anos, o <strong>Encarregado de Educação</strong> é o
+                        responsável pela {isFirstEnrollment ? 'inscrição' : 'renovação'}.
                       </p>
                     </div>
                     <button
@@ -939,7 +1149,8 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                       className="p-3 bg-red-50 border border-red-200 rounded-lg space-y-1 text-xs text-red-800"
                     >
                       <p className="font-bold">
-                        Preencha os dados obrigatórios de 1ª Matrícula:
+                        Verifique os dados obrigatórios da{' '}
+                        {isFirstEnrollment ? 'inscrição' : 'renovação'}:
                       </p>
                       <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
                         {validationErrors.map((err, i) => (
@@ -950,174 +1161,545 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                   )}
 
                   <div className="space-y-4">
-                    {studentProfiles.map((prof, idx) => (
-                      <div
-                        key={prof.id}
-                        className="p-3.5 bg-white border border-stone-200 rounded-lg space-y-3"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-stone-900">
-                            Ficha do Aluno #{idx + 1}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={prof.isMinor}
-                                onChange={(e) =>
-                                  handleUpdateStudentProfile(prof.id, {
-                                    isMinor: e.target.checked,
-                                  })
-                                }
-                                className="rounded text-amber-700"
-                              />
-                              <span>Aluno Menor (&lt; 18 anos)</span>
-                            </label>
+                    {studentProfiles.map((prof, idx) => {
+                      const studentAge = calculateAgeFromBirthDate(prof.birthDate);
+                      const guardianAge = calculateAgeFromBirthDate(prof.guardianBirthDate);
+                      const studentUploadErr = uploadErrorByField[`${prof.id}_student`];
+                      const guardianUploadErr = uploadErrorByField[`${prof.id}_guardian`];
+
+                      return (
+                        <div
+                          key={prof.id}
+                          className="p-4 bg-white border border-stone-200 rounded-xl space-y-3.5"
+                        >
+                          {/* Cabeçalho da Ficha + Tipo de Aluno (Adulto vs Menor) */}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-stone-900">
+                              Ficha do Aluno #{idx + 1}
+                            </span>
                             {studentProfiles.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveStudentProfile(prof.id)}
                                 className="text-stone-400 hover:text-red-600 p-1"
-                                title="Remover inscrição deste aluno"
+                                title="Remover este aluno"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                           </div>
-                        </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                          <div className="sm:col-span-6">
-                            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-                              Nome Completo do Aluno *
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              value={prof.fullName}
-                              onChange={(e) =>
-                                handleUpdateStudentProfile(prof.id, {
-                                  fullName: e.target.value,
-                                })
+                          <div
+                            role="radiogroup"
+                            aria-label={`Tipo de aluno para Ficha #${idx + 1}`}
+                            className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                          >
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={!prof.isMinor}
+                              onClick={() =>
+                                handleUpdateStudentProfile(prof.id, { isMinor: false })
                               }
-                              placeholder="Ex.: Mateus Kassoma"
-                              className="w-full px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-md"
-                            />
-                          </div>
-                          <div className="sm:col-span-3">
-                            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-                              Nascimento / Idade *
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              value={prof.birthDateOrAge}
-                              onChange={(e) =>
-                                handleUpdateStudentProfile(prof.id, {
-                                  birthDateOrAge: e.target.value,
-                                })
-                              }
-                              placeholder="Ex.: 10 anos"
-                              className="w-full px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-md"
-                            />
-                          </div>
-                          <div className="sm:col-span-3">
-                            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
-                              Nº BI / Cédula *
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              value={prof.documentId}
-                              onChange={(e) =>
-                                handleUpdateStudentProfile(prof.id, {
-                                  documentId: e.target.value,
-                                })
-                              }
-                              placeholder="BI ou Cédula"
-                              className="w-full px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-300 rounded-md"
-                            />
-                          </div>
-                        </div>
+                              className={`p-2.5 rounded-lg border text-left transition-colors flex items-start gap-2 ${
+                                !prof.isMinor
+                                  ? 'bg-stone-900 text-white border-stone-900'
+                                  : 'bg-stone-50 text-stone-800 border-stone-200 hover:border-stone-400'
+                              }`}
+                            >
+                              <User
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                  !prof.isMinor ? 'text-amber-400' : 'text-stone-500'
+                                }`}
+                              />
+                              <div>
+                                <span className="block text-xs font-semibold">
+                                  Aluno Adulto (+18 anos)
+                                </span>
+                                <span
+                                  className={`block text-[10px] ${
+                                    !prof.isMinor ? 'text-stone-300' : 'text-stone-500'
+                                  }`}
+                                >
+                                  O próprio aluno é o titular responsável
+                                </span>
+                              </div>
+                            </button>
 
-                        {prof.isMinor && (
-                          <div className="pt-2.5 border-t border-amber-200/70 bg-amber-50/40 p-2.5 rounded-lg space-y-2.5">
-                            <p className="text-[11px] font-bold text-amber-950">
-                              Dados Obrigatórios do Encarregado de Educação (Aluno Menor)
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={prof.isMinor}
+                              onClick={() =>
+                                handleUpdateStudentProfile(prof.id, {
+                                  isMinor: true,
+                                  guardianName:
+                                    prof.guardianName?.trim() ||
+                                    session?.displayName ||
+                                    customerName ||
+                                    '',
+                                  guardianPhone:
+                                    prof.guardianPhone?.trim() ||
+                                    session?.phone ||
+                                    customerPhone ||
+                                    '',
+                                  guardianEmail:
+                                    prof.guardianEmail?.trim() || session?.email || '',
+                                })
+                              }
+                              className={`p-2.5 rounded-lg border text-left transition-colors flex items-start gap-2 ${
+                                prof.isMinor
+                                  ? 'bg-amber-700 text-white border-amber-700'
+                                  : 'bg-stone-50 text-stone-800 border-stone-200 hover:border-amber-400'
+                              }`}
+                            >
+                              <UserCheck
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                  prof.isMinor ? 'text-amber-200' : 'text-amber-700'
+                                }`}
+                              />
+                              <div>
+                                <span className="block text-xs font-semibold">
+                                  Aluno Menor (&lt; 18 anos)
+                                </span>
+                                <span
+                                  className={`block text-[10px] ${
+                                    prof.isMinor ? 'text-amber-100' : 'text-stone-500'
+                                  }`}
+                                >
+                                  Encarregado responsável pela{' '}
+                                  {isFirstEnrollment ? 'inscrição' : 'renovação'}
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+
+                          {/* Bloco 1: Identificação e Cópia do BI do Aluno */}
+                          <div className="space-y-2.5 pt-1">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                              Identificação do Aluno
                             </p>
+
                             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                              <div className="sm:col-span-5">
-                                <label className="block text-[10px] font-semibold text-stone-700 mb-0.5">
-                                  Nome do Encarregado *
-                                </label>
-                                <input
-                                  type="text"
-                                  required
-                                  value={prof.guardianName || ''}
-                                  onChange={(e) =>
-                                    handleUpdateStudentProfile(prof.id, {
-                                      guardianName: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Nome do Pai / Mãe / Tutor"
-                                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-stone-300 rounded-md"
-                                />
-                              </div>
-                              <div className="sm:col-span-3">
-                                <label className="block text-[10px] font-semibold text-stone-700 mb-0.5">
-                                  Parentesco
-                                </label>
-                                <input
-                                  type="text"
-                                  value={prof.guardianRelation || ''}
-                                  onChange={(e) =>
-                                    handleUpdateStudentProfile(prof.id, {
-                                      guardianRelation: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Pai / Mãe / Tutor"
-                                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-stone-300 rounded-md"
-                                />
-                              </div>
-                              <div className="sm:col-span-4">
-                                <label className="block text-[10px] font-semibold text-stone-700 mb-0.5">
-                                  Telemóvel / WhatsApp *
-                                </label>
-                                <input
-                                  type="text"
-                                  required
-                                  value={prof.guardianPhone || ''}
-                                  onChange={(e) =>
-                                    handleUpdateStudentProfile(prof.id, {
-                                      guardianPhone: e.target.value,
-                                    })
-                                  }
-                                  placeholder="+244 923 ..."
-                                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-stone-300 rounded-md"
-                                />
-                              </div>
                               <div className="sm:col-span-12">
-                                <label className="block text-[10px] font-semibold text-stone-700 mb-0.5">
-                                  E-mail do Encarregado (p/ Relatório Mensal de Frequência) *
+                                <label
+                                  htmlFor={`stu-name-${prof.id}`}
+                                  className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                >
+                                  Nome Completo do Aluno *
                                 </label>
                                 <input
-                                  type="email"
-                                  required
-                                  value={prof.guardianEmail || ''}
+                                  id={`stu-name-${prof.id}`}
+                                  type="text"
+                                  value={prof.fullName}
                                   onChange={(e) =>
                                     handleUpdateStudentProfile(prof.id, {
-                                      guardianEmail: e.target.value,
+                                      fullName: e.target.value,
                                     })
                                   }
-                                  placeholder="encarregado@email.ao"
-                                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-stone-300 rounded-md"
+                                  placeholder="Ex.: Mateus Kassoma"
+                                  className="w-full px-2.5 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-6">
+                                <label
+                                  htmlFor={`stu-bi-${prof.id}`}
+                                  className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                >
+                                  N.º do BI / Cédula do Aluno *
+                                </label>
+                                <input
+                                  id={`stu-bi-${prof.id}`}
+                                  type="text"
+                                  value={prof.documentId}
+                                  onChange={(e) =>
+                                    handleUpdateStudentProfile(prof.id, {
+                                      documentId: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Ex.: 005482910LA042"
+                                  className="w-full px-2.5 py-2 text-xs font-mono bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
+                                />
+                              </div>
+
+                              <div className="sm:col-span-6">
+                                <div className="flex items-center justify-between mb-1">
+                                  <label
+                                    htmlFor={`stu-dob-${prof.id}`}
+                                    className="text-[11px] font-semibold text-stone-700"
+                                  >
+                                    Data de Nascimento do Aluno *
+                                  </label>
+                                  {studentAge !== null && (
+                                    <span
+                                      className={`text-[10px] font-semibold ${
+                                        studentAge < 18
+                                          ? 'text-amber-800'
+                                          : 'text-emerald-700'
+                                      }`}
+                                    >
+                                      {studentAge} anos · {studentAge < 18 ? 'Menor' : 'Adulto'}
+                                    </span>
+                                  )}
+                                </div>
+                                <input
+                                  id={`stu-dob-${prof.id}`}
+                                  type="date"
+                                  max={todayIso}
+                                  value={prof.birthDate || ''}
+                                  onChange={(e) =>
+                                    handleStudentBirthDateChange(prof.id, e.target.value)
+                                  }
+                                  className="w-full px-2.5 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
                                 />
                               </div>
                             </div>
+
+                            {/* Upload Cópia do BI / Cédula do Aluno */}
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label
+                                  htmlFor={`stu-bi-file-${prof.id}`}
+                                  className="text-[11px] font-semibold text-stone-700"
+                                >
+                                  Cópia do BI / Cédula do Aluno {isFirstEnrollment ? '*' : ''}
+                                </label>
+                                <span className="text-[10px] text-stone-500">
+                                  {isFirstEnrollment
+                                    ? 'Obrigatório · PDF, JPG ou PNG (máx. 5 MB)'
+                                    : 'Opcional se já entregue · PDF, JPG ou PNG'}
+                                </span>
+                              </div>
+
+                              {prof.studentBiCopy ? (
+                                <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-lg flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {prof.studentBiCopy.mimeType.startsWith('image/') &&
+                                    prof.studentBiCopy.previewUrl ? (
+                                      <img
+                                        src={prof.studentBiCopy.previewUrl}
+                                        alt={`Pré-visualização BI de ${prof.fullName || 'aluno'}`}
+                                        className="w-10 h-10 rounded object-cover border border-emerald-200 shrink-0 bg-white"
+                                      />
+                                    ) : (
+                                      <div className="w-10 h-10 rounded bg-white border border-emerald-200 flex items-center justify-center shrink-0 text-emerald-700">
+                                        <FileText className="w-5 h-5" />
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-stone-900 truncate">
+                                        {prof.studentBiCopy.fileName}
+                                      </p>
+                                      <p className="text-[10px] text-emerald-800">
+                                        Cópia carregada ·{' '}
+                                        {formatFileSizeLabel(prof.studentBiCopy.sizeBytes)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <label
+                                      htmlFor={`stu-bi-file-${prof.id}`}
+                                      className="text-[11px] font-semibold text-amber-800 hover:underline cursor-pointer"
+                                    >
+                                      Substituir
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveBiFile(prof.id, 'student')}
+                                      className="text-stone-400 hover:text-red-600 p-1"
+                                      aria-label="Remover cópia do BI do aluno"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <label
+                                  htmlFor={`stu-bi-file-${prof.id}`}
+                                  className="flex items-center justify-between gap-3 px-3 py-2.5 bg-stone-50 hover:bg-amber-50/50 border border-dashed border-stone-300 hover:border-amber-500 rounded-lg cursor-pointer transition-colors"
+                                >
+                                  <span className="inline-flex items-center gap-2 text-xs text-stone-700 font-medium">
+                                    <Upload className="w-4 h-4 text-amber-700 shrink-0" />
+                                    <span>Carregar cópia do BI / Cédula do Aluno</span>
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-amber-800 shrink-0">
+                                    Escolher ficheiro
+                                  </span>
+                                </label>
+                              )}
+
+                              <input
+                                id={`stu-bi-file-${prof.id}`}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,application/pdf"
+                                onChange={(e) => {
+                                  const selectedFile = e.target.files?.[0] || null;
+                                  handleBiFileChange(prof.id, 'student', selectedFile);
+                                  e.target.value = '';
+                                }}
+                                className="sr-only"
+                              />
+                              {studentUploadErr && (
+                                <p className="text-[11px] text-red-700 font-medium">
+                                  {studentUploadErr}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    ))}
+
+                          {/* Bloco 2: Encarregado de Educação (Responsável pela Inscrição / Renovação de Menor) */}
+                          {prof.isMinor && (
+                            <div className="pt-3 border-t border-amber-200 bg-amber-50/50 p-3 rounded-xl space-y-3">
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <p className="text-xs font-bold text-amber-950">
+                                    Encarregado de Educação — Responsável pela{' '}
+                                    {isFirstEnrollment ? 'Inscrição' : 'Renovação'}
+                                  </p>
+                                  <p className="text-[11px] text-amber-900/80">
+                                    Para alunos menores de 18 anos, o encarregado assume a
+                                    titularidade legal e financeira do processo.
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                <div className="sm:col-span-8">
+                                  <label
+                                    htmlFor={`guard-name-${prof.id}`}
+                                    className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                  >
+                                    Nome Completo do Encarregado *
+                                  </label>
+                                  <input
+                                    id={`guard-name-${prof.id}`}
+                                    type="text"
+                                    value={prof.guardianName || ''}
+                                    onChange={(e) =>
+                                      handleUpdateStudentProfile(prof.id, {
+                                        guardianName: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Nome do Pai / Mãe / Tutor Legal"
+                                    className="w-full px-2.5 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900"
+                                  />
+                                </div>
+
+                                <div className="sm:col-span-4">
+                                  <label
+                                    htmlFor={`guard-rel-${prof.id}`}
+                                    className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                  >
+                                    Parentesco
+                                  </label>
+                                  <input
+                                    id={`guard-rel-${prof.id}`}
+                                    type="text"
+                                    value={prof.guardianRelation || ''}
+                                    onChange={(e) =>
+                                      handleUpdateStudentProfile(prof.id, {
+                                        guardianRelation: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Pai / Mãe / Tutor"
+                                    className="w-full px-2.5 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900"
+                                  />
+                                </div>
+
+                                <div className="sm:col-span-6">
+                                  <label
+                                    htmlFor={`guard-bi-${prof.id}`}
+                                    className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                  >
+                                    N.º do BI do Encarregado *
+                                  </label>
+                                  <input
+                                    id={`guard-bi-${prof.id}`}
+                                    type="text"
+                                    value={prof.guardianDocumentId || ''}
+                                    onChange={(e) =>
+                                      handleUpdateStudentProfile(prof.id, {
+                                        guardianDocumentId: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Ex.: 001928374LA038"
+                                    className="w-full px-2.5 py-2 text-xs font-mono bg-white border border-stone-300 rounded-lg text-stone-900"
+                                  />
+                                </div>
+
+                                <div className="sm:col-span-6">
+                                  <div className="flex items-center justify-between mb-1">
+                                    <label
+                                      htmlFor={`guard-dob-${prof.id}`}
+                                      className="text-[11px] font-semibold text-stone-700"
+                                    >
+                                      Data de Nascimento do Encarregado *
+                                    </label>
+                                    {guardianAge !== null && (
+                                      <span
+                                        className={`text-[10px] font-semibold ${
+                                          guardianAge < 18
+                                            ? 'text-red-700'
+                                            : 'text-emerald-700'
+                                        }`}
+                                      >
+                                        {guardianAge} anos
+                                      </span>
+                                    )}
+                                  </div>
+                                  <input
+                                    id={`guard-dob-${prof.id}`}
+                                    type="date"
+                                    max={todayIso}
+                                    value={prof.guardianBirthDate || ''}
+                                    onChange={(e) =>
+                                      handleUpdateStudentProfile(prof.id, {
+                                        guardianBirthDate: e.target.value,
+                                      })
+                                    }
+                                    className="w-full px-2.5 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900"
+                                  />
+                                </div>
+
+                                <div className="sm:col-span-5">
+                                  <label
+                                    htmlFor={`guard-phone-${prof.id}`}
+                                    className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                  >
+                                    Telemóvel / WhatsApp *
+                                  </label>
+                                  <input
+                                    id={`guard-phone-${prof.id}`}
+                                    type="text"
+                                    value={prof.guardianPhone || ''}
+                                    onChange={(e) =>
+                                      handleUpdateStudentProfile(prof.id, {
+                                        guardianPhone: e.target.value,
+                                      })
+                                    }
+                                    placeholder="+244 923 ..."
+                                    className="w-full px-2.5 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900"
+                                  />
+                                </div>
+
+                                <div className="sm:col-span-7">
+                                  <label
+                                    htmlFor={`guard-email-${prof.id}`}
+                                    className="block text-[11px] font-semibold text-stone-700 mb-1"
+                                  >
+                                    E-mail do Encarregado *
+                                  </label>
+                                  <input
+                                    id={`guard-email-${prof.id}`}
+                                    type="email"
+                                    value={prof.guardianEmail || ''}
+                                    onChange={(e) =>
+                                      handleUpdateStudentProfile(prof.id, {
+                                        guardianEmail: e.target.value,
+                                      })
+                                    }
+                                    placeholder="encarregado@email.ao"
+                                    className="w-full px-2.5 py-2 text-xs bg-white border border-stone-300 rounded-lg text-stone-900"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Upload Cópia do BI do Encarregado */}
+                              <div className="space-y-1.5 pt-0.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label
+                                    htmlFor={`guard-bi-file-${prof.id}`}
+                                    className="text-[11px] font-semibold text-stone-700"
+                                  >
+                                    Cópia do BI do Encarregado {isFirstEnrollment ? '*' : ''}
+                                  </label>
+                                  <span className="text-[10px] text-stone-500">
+                                    {isFirstEnrollment
+                                      ? 'Obrigatório · PDF, JPG ou PNG (máx. 5 MB)'
+                                      : 'Opcional se já entregue · PDF, JPG ou PNG'}
+                                  </span>
+                                </div>
+
+                                {prof.guardianBiCopy ? (
+                                  <div className="p-2.5 bg-white border border-emerald-200 rounded-lg flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      {prof.guardianBiCopy.mimeType.startsWith('image/') &&
+                                      prof.guardianBiCopy.previewUrl ? (
+                                        <img
+                                          src={prof.guardianBiCopy.previewUrl}
+                                          alt={`Pré-visualização BI de ${prof.guardianName || 'encarregado'}`}
+                                          className="w-10 h-10 rounded object-cover border border-emerald-200 shrink-0 bg-stone-50"
+                                        />
+                                      ) : (
+                                        <div className="w-10 h-10 rounded bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 text-emerald-700">
+                                          <FileText className="w-5 h-5" />
+                                        </div>
+                                      )}
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-stone-900 truncate">
+                                          {prof.guardianBiCopy.fileName}
+                                        </p>
+                                        <p className="text-[10px] text-emerald-800">
+                                          Cópia carregada ·{' '}
+                                          {formatFileSizeLabel(prof.guardianBiCopy.sizeBytes)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <label
+                                        htmlFor={`guard-bi-file-${prof.id}`}
+                                        className="text-[11px] font-semibold text-amber-800 hover:underline cursor-pointer"
+                                      >
+                                        Substituir
+                                      </label>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveBiFile(prof.id, 'guardian')}
+                                        className="text-stone-400 hover:text-red-600 p-1"
+                                        aria-label="Remover cópia do BI do encarregado"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <label
+                                    htmlFor={`guard-bi-file-${prof.id}`}
+                                    className="flex items-center justify-between gap-3 px-3 py-2.5 bg-white hover:bg-amber-50 border border-dashed border-amber-300 hover:border-amber-600 rounded-lg cursor-pointer transition-colors"
+                                  >
+                                    <span className="inline-flex items-center gap-2 text-xs text-stone-700 font-medium">
+                                      <Upload className="w-4 h-4 text-amber-700 shrink-0" />
+                                      <span>Carregar cópia do BI do Encarregado</span>
+                                    </span>
+                                    <span className="text-[11px] font-semibold text-amber-800 shrink-0">
+                                      Escolher ficheiro
+                                    </span>
+                                  </label>
+                                )}
+
+                                <input
+                                  id={`guard-bi-file-${prof.id}`}
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                                  onChange={(e) => {
+                                    const selectedFile = e.target.files?.[0] || null;
+                                    handleBiFileChange(prof.id, 'guardian', selectedFile);
+                                    e.target.value = '';
+                                  }}
+                                  className="sr-only"
+                                />
+                                {guardianUploadErr && (
+                                  <p className="text-[11px] text-red-700 font-medium">
+                                    {guardianUploadErr}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1173,14 +1755,14 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                       </span>
                     </div>
 
-                    {(!breakdown.hasClassEnrollment || activeRegime !== 'primeira_matricula') && (
+                    {!breakdown.hasClassEnrollment ? (
                       <>
                         <div>
                           <label
                             htmlFor="checkout-customer-name"
                             className="block text-xs font-semibold text-stone-700 mb-1"
                           >
-                            Nome do Aluno / Encarregado
+                            Nome do Cliente
                           </label>
                           <input
                             id="checkout-customer-name"
@@ -1209,7 +1791,24 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                           />
                         </div>
                       </>
-                    )}
+                    ) : !studentProfiles[0]?.isMinor ? (
+                      <div>
+                        <label
+                          htmlFor="checkout-customer-phone"
+                          className="block text-xs font-semibold text-stone-700 mb-1"
+                        >
+                          Telemóvel do Aluno Adulto (SMS / WhatsApp para Referência Multicaixa)
+                        </label>
+                        <input
+                          id="checkout-customer-phone"
+                          type="text"
+                          required
+                          value={customerPhone}
+                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          className="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
+                        />
+                      </div>
+                    ) : null}
 
                     <LegalConsentCheckboxes
                       idPrefix="checkout"

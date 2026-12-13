@@ -1948,4 +1948,13 @@ test('Official Rabo de Arraia Capoeira transparent logo is applied across Capoei
     (inst) => inst.id === 'inst_parceira_rabo_de_arraia'
   )!;
   assert.equal(rdaPartner.logoOrImageUrl, '/assets/aistudio/logo_rda_transparent.png');
+
+  assert.equal(
+    INITIAL_SITE_CONTENT.communityPresentationText,
+    'A Ilu Academy é uma comunidade que proporciona saúde e bem-estar ao corpo e à mente por via da dança, capoeira e condicionamento físico.'
+  );
+  assert.equal(
+    INITIAL_SITE_CONTENT.communityPresentationImageUrl,
+    '/assets/aistudio/espaco_ilu_parede_central.jpg'
+  );
 });

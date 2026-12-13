@@ -212,7 +212,7 @@ export default function App() {
   const [activeStoreSection, setActiveStoreSection] =
     useState<StoreFocusSection>('ilu');
   const [selectedPlanAgeSegment, setSelectedPlanAgeSegment] =
-    useState<PlanAgeSegment>('todos');
+    useState<PlanAgeSegment>('adultos');
   const [selectedServiceSubSection, setSelectedServiceSubSection] =
     useState<ServiceSubSection>('todos');
   const [selectedStoreSpecialty, setSelectedStoreSpecialty] = useState<
@@ -232,6 +232,8 @@ export default function App() {
   const [faqItems, setFaqItems] = useState<FaqItemRecord[]>(INITIAL_FAQ_ITEMS);
   const [enrollmentRegime, setEnrollmentRegime] =
     useState<EnrollmentRegimeType>('primeira_matricula');
+  const [selectedPaymentPeriodId, setSelectedPaymentPeriodId] =
+    useState<PaymentPeriodicityId>('mensal');
   const [isPlansMenuOpen, setIsPlansMenuOpen] = useState(false);
   const [isServicesMenuOpen, setIsServicesMenuOpen] = useState(false);
   const [isStoreMenuOpen, setIsStoreMenuOpen] = useState(false);
@@ -1310,7 +1312,7 @@ export default function App() {
       );
     }
 
-    // Register new 1ª Matrícula student profiles (including Guardian data for minors) into Backoffice students list
+    // Register or update student profiles (Adulto or Menor with responsible Encarregado, BI numbers, birth dates & BI copy status)
     if (
       enrolledInClass &&
       params.enrolledProfiles &&
@@ -1321,16 +1323,67 @@ export default function App() {
       const periodTag = params.paymentPeriodId
         ? `Ciclo ${params.paymentPeriodId.toUpperCase()}`
         : 'Ciclo MENSAL';
+      const regimeLabel =
+        params.enrollmentRegime === 'primeira_matricula'
+          ? '1ª Matrícula'
+          : params.enrollmentRegime === 'renovacao_anual'
+          ? 'Renovação Anual'
+          : 'Renovação Mensal';
 
       setStudents((prev) => {
+        const updated = [...prev];
         const additions: StudentAttendanceRow[] = [];
+
         params.enrolledProfiles?.forEach((prof, idx) => {
           const cleanFull = prof.fullName.trim();
           if (!cleanFull) return;
-          const alreadyExists = prev.some(
+
+          const studentDobLabel = prof.birthDate || prof.birthDateOrAge || '—';
+          const studentBiCopyLabel = prof.studentBiCopy
+            ? `Cópia BI Aluno: ${prof.studentBiCopy.fileName}`
+            : 'Cópia BI Aluno: pendente/em arquivo';
+
+          const guardianDetailLabel = prof.isMinor
+            ? ` · Resp. Encarregado: ${prof.guardianName?.trim() || '—'} (BI: ${
+                prof.guardianDocumentId?.trim() || '—'
+              } · Nasc.: ${prof.guardianBirthDate || '—'} · ${
+                prof.guardianBiCopy
+                  ? `Cópia BI Enc.: ${prof.guardianBiCopy.fileName}`
+                  : 'Cópia BI Enc.: pendente/em arquivo'
+              })`
+            : '';
+
+          const noteSummary = `${regimeLabel} (${prof.isMinor ? 'Menor' : 'Adulto'} · Nasc.: ${studentDobLabel} · BI: ${
+            prof.documentId.trim() || '—'
+          } · ${studentBiCopyLabel}${guardianDetailLabel}) · Lei 22/11: Aceite · Imagem Ilu: ${
+            params.legalConsents?.authorizedImageUsage ? 'Autorizada' : 'Não autorizada'
+          }.`;
+
+          const existingIndex = updated.findIndex(
             (s) => s.studentName.toLowerCase() === cleanFull.toLowerCase()
           );
-          if (alreadyExists) return;
+
+          if (existingIndex >= 0) {
+            updated[existingIndex] = {
+              ...updated[existingIndex],
+              ageGroup: prof.isMinor ? 'Juvenil (9–15 anos)' : 'Adulto',
+              parentName: prof.isMinor
+                ? `${prof.guardianName?.trim() || 'Encarregado'} (${prof.guardianRelation?.trim() || 'Responsável'})`
+                : 'Contacto Próprio / Adulto',
+              parentEmail: prof.isMinor
+                ? prof.guardianEmail?.trim() || updated[existingIndex].parentEmail
+                : updated[existingIndex].parentEmail,
+              parentPhone: prof.isMinor
+                ? prof.guardianPhone?.trim() || params.customerPhone
+                : params.customerPhone,
+              lastCheckIn: `${regimeLabel} Online`,
+              tuitionStatus: 'regular',
+              insuranceStatusLabel: `Seguro Anual Ativo · ${periodTag} (Cobrança Automatizada)`,
+              progressNotes: noteSummary,
+            };
+            return;
+          }
+
           additions.push({
             id: `stu_${Date.now()}_${idx}`,
             studentName: cleanFull,
@@ -1340,7 +1393,7 @@ export default function App() {
             modality: modalityName,
             graduationCord: 'Corda Crua — Iniciante (Batizado)',
             parentName: prof.isMinor
-              ? `${prof.guardianName?.trim() || 'Encarregado'} (${prof.guardianRelation?.trim() || 'Tutor'})`
+              ? `${prof.guardianName?.trim() || 'Encarregado'} (${prof.guardianRelation?.trim() || 'Responsável'})`
               : 'Contacto Próprio / Adulto',
             parentEmail: prof.isMinor
               ? prof.guardianEmail?.trim() || session.email
@@ -1351,18 +1404,17 @@ export default function App() {
             monthLabel: 'Dezembro 2026',
             sessionsAttended: 1,
             sessionsTotal: 8,
-            lastCheckIn: 'Inscrito Online (1ª Matrícula)',
+            lastCheckIn: `${regimeLabel} Online`,
             tuitionStatus: 'regular',
             tuitionDueDate: '05/01/2027',
             tuitionAmountKwanza: firstClassItem?.product.priceKwanza || 25000,
             daysOverdue: 0,
             insuranceStatusLabel: `Seguro Anual Ativo · ${periodTag} (Cobrança Automatizada)`,
-            progressNotes: `1ª Matrícula registada (${prof.birthDateOrAge} · Doc: ${prof.documentId}) · Lei 22/11: Aceite · Imagem Ilu: ${
-              params.legalConsents?.authorizedImageUsage ? 'Autorizada' : 'Não autorizada'
-            }.`,
+            progressNotes: noteSummary,
           });
         });
-        return additions.length > 0 ? [...additions, ...prev] : prev;
+
+        return additions.length > 0 ? [...additions, ...updated] : updated;
       });
     }
     // Confirm all temporary room reservations from this checkout
@@ -2971,10 +3023,12 @@ export default function App() {
                 );
               }}
               enrollmentRegime={enrollmentRegime}
+              paymentPeriodId={selectedPaymentPeriodId}
               roomReservations={roomReservations}
               onReserveRoomSlots={handleReserveRoomSlots}
               onCancelRoomReservation={handleCancelRoomReservation}
               onChangeEnrollmentRegime={setEnrollmentRegime}
+              onChangePaymentPeriodId={setSelectedPaymentPeriodId}
               onSelectPlanAgeSegment={setSelectedPlanAgeSegment}
               onSelectServiceSubSection={setSelectedServiceSubSection}
               onSelectStoreSpecialty={setSelectedStoreSpecialty}
@@ -3509,6 +3563,8 @@ export default function App() {
           defaultCustomerName={activeStudent.studentName}
           enrollmentRegime={enrollmentRegime}
           onChangeEnrollmentRegime={setEnrollmentRegime}
+          paymentPeriodId={selectedPaymentPeriodId}
+          onChangePaymentPeriodId={setSelectedPaymentPeriodId}
           onUpdateQuantity={handleUpdateCartQuantity}
           onRemoveItem={handleRemoveCartItem}
           onRequestAuthForCheckout={(mode) => {

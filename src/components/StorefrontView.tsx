@@ -37,6 +37,14 @@ import {
   PlanVideoLightboxModal,
 } from './PlanShortVideoPreview';
 import {
+  PlanAcquisitionModal,
+  type AcquisitionPackageType,
+} from './PlanAcquisitionModal';
+import {
+  PlanPricingTiers,
+  type PricingAgeFilter,
+} from './PlanPricingTiers';
+import {
   formatKwanza,
   calculateTuitionPackageQuote,
   resolveTurmaAllocationForService,
@@ -74,6 +82,7 @@ import {
   type UserSessionAccount,
   type WellnessPillarId,
   type EnrollmentRegimeType,
+  type PaymentPeriodicityId,
   type SiteInstitutionalContent,
   type StoreArticleSpecialty,
   type RoomReservation,
@@ -148,6 +157,7 @@ interface StorefrontViewProps {
   faqItems?: FaqItemRecord[];
   onAddStudentTestimonial?: (testimonial: StudentTestimonialRecord) => void;
   enrollmentRegime?: EnrollmentRegimeType;
+  paymentPeriodId?: PaymentPeriodicityId;
   roomReservations?: RoomReservation[];
   onReserveRoomSlots?: (params: {
     dateIso: string;
@@ -158,6 +168,7 @@ interface StorefrontViewProps {
   }) => { ok: boolean; error?: string };
   onCancelRoomReservation?: (reservationId: string) => void;
   onChangeEnrollmentRegime?: (regime: EnrollmentRegimeType) => void;
+  onChangePaymentPeriodId?: (periodId: PaymentPeriodicityId) => void;
   onSelectPlanAgeSegment?: (segment: PlanAgeSegment) => void;
   onSelectServiceSubSection?: (sub: ServiceSubSection) => void;
   onSelectStoreSpecialty?: (specialty: StoreArticleSpecialty | 'todos') => void;
@@ -238,16 +249,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   faqItems = INITIAL_FAQ_ITEMS,
   onAddStudentTestimonial,
   enrollmentRegime = 'primeira_matricula',
+  paymentPeriodId = 'mensal',
   roomReservations = [],
   onReserveRoomSlots,
   onCancelRoomReservation,
   onChangeEnrollmentRegime,
+  onChangePaymentPeriodId,
   onSelectPlanAgeSegment,
   onSelectServiceSubSection,
   onSelectStoreSpecialty,
   onSelectCommunitySubSection,
   onChangeStoreSection,
   onAddToCart,
+  onOpenCheckout,
   onOpenSupportModal,
   onOpenAuthModal,
   onNavigateTab,
@@ -261,10 +275,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     storeArticles,
   } = separatePlansAndArticles(products);
 
-  // Short-video Lightbox state for class plan cards
+  // Short-video Lightbox & Guided Plan Acquisition Modal state
   const [expandedVideoPlan, setExpandedVideoPlan] = useState<ProductItem | null>(
     null
   );
+  const [acquiringPlanState, setAcquiringPlanState] = useState<{
+    plan: ProductItem;
+    initialPackageType: AcquisitionPackageType;
+  } | null>(null);
 
   // Community & Testimonials Interactive State
   const [localTestimonials, setLocalTestimonials] = useState<
@@ -780,34 +798,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     setCustomNickname('');
   };
 
+  const handleOpenPlanAcquisition = (
+    plan: ProductItem,
+    initialPackageType: AcquisitionPackageType = 'simples'
+  ) => {
+    setAcquiringPlanState({ plan, initialPackageType });
+  };
+
   const handleQuickAdd = (product: ProductItem) => {
     if (product.category === 'mensalidades') {
-      const resolution = resolveTurmaAllocationForService(
-        product.id,
-        schedule,
-        product.linkedModalityKey
-      );
-      const preferredCohortId = selectedCohortByService[product.id];
-      const chosenCohort =
-        resolution.allCohorts.find(
-          (c) => c.id === preferredCohortId && c.enrolledCount < c.capacity
-        ) || resolution.recommendedCohort;
-
-      const cohortLabel = chosenCohort
-        ? `${chosenCohort.turmaLabel} (${chosenCohort.dayOfWeek} · ${chosenCohort.timeRange})`
-        : resolution.scheduleSummaryLabel;
-
-      onAddToCart(
-        {
-          ...product,
-          name: `${product.name} — ${cohortLabel}`,
-        },
-        {
-          selectedCord: chosenCohort ? chosenCohort.turmaLabel : undefined,
-        }
-      );
-      setRecentlyAddedId(product.id);
-      setTimeout(() => setRecentlyAddedId(null), 1400);
+      handleOpenPlanAcquisition(product, 'simples');
       return;
     }
 
@@ -843,43 +843,49 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       plan.category === 'mensalidades'
         ? resolveTurmaAllocationForService(plan.id, schedule, plan.linkedModalityKey)
         : null;
-    const categoryDisplayLabel =
-      plan.ageGroup === 'criancas'
-        ? 'Infantil'
-        : plan.ageGroup === 'juvenis'
-        ? 'Juvenil'
-        : plan.ageGroup === 'adultos'
-        ? 'Adulto'
-        : 'Geral';
 
     const totalSpotsRemaining = turmaResolution
       ? turmaResolution.totalSpotsRemaining
       : plan.id === 'srv_16_aula_privada'
       ? 1
       : 10;
-    const totalCapacity =
-      turmaResolution && turmaResolution.allCohorts.length > 0
-        ? turmaResolution.allCohorts.reduce((sum, c) => sum + c.capacity, 0)
-        : 10;
-    const occupiedSpots = Math.max(0, totalCapacity - totalSpotsRemaining);
-    const occupancyPercent = Math.min(
-      100,
-      Math.max(10, Math.round((occupiedSpots / Math.max(1, totalCapacity)) * 100))
-    );
-    const isLowSpots = totalSpotsRemaining <= 2;
+
+    const openCohorts = turmaResolution
+      ? turmaResolution.allCohorts.filter((c) => c.enrolledCount < c.capacity)
+      : [];
+
+    const primaryScheduleText = (() => {
+      if (!turmaResolution || turmaResolution.allCohorts.length === 0) {
+        return plan.id === 'srv_16_aula_privada'
+          ? 'Seg. a Qua. · 10:20 – 15:00'
+          : 'Seg. a Sáb. · 07:00 – 21:10';
+      }
+      if (openCohorts.length > 1) {
+        return `${openCohorts.length} horários disponíveis`;
+      }
+      const refCohort = openCohorts[0] || turmaResolution.allCohorts[0];
+      return refCohort.dayOfWeek.includes('(')
+        ? refCohort.dayOfWeek
+        : `${refCohort.dayOfWeek} · ${refCohort.timeRange}`;
+    })();
+
+    const spotsSummaryText =
+      turmaResolution && totalSpotsRemaining <= 0
+        ? 'Turma lotada'
+        : `${totalSpotsRemaining} ${totalSpotsRemaining === 1 ? 'vaga' : 'vagas'}`;
 
     return (
       <article
         key={plan.id}
         id={`plano-card-${plan.id}`}
-        className={`group bg-white border rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg scroll-mt-24 ${
+        className={`group bg-white border rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md scroll-mt-24 ${
           isHighlighted
             ? 'border-amber-600 ring-2 ring-amber-500/30 shadow-md'
-            : 'border-stone-200/90 hover:border-amber-600/50 shadow-2xs'
+            : 'border-stone-200/90 hover:border-stone-300 shadow-2xs'
         }`}
       >
         <div>
-          {/* 1. Topo em Vídeo Curto (ou Fotografia Editorial) com Barra Suave de % de Ocupação */}
+          {/* 1. Topo em Vídeo Curto de Excerto de Aula */}
           <div className="relative h-44 bg-stone-900 overflow-hidden">
             <PlanShortVideoPreview
               plan={plan}
@@ -889,115 +895,37 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               }
               onExpandVideo={(selectedPlan) => setExpandedVideoPlan(selectedPlan)}
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/20 to-stone-950/20" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/15 to-transparent" />
 
-            {/* Título + Barra de Progressão Soft com % de Ocupação */}
-            <div className="absolute bottom-3 inset-x-3.5 space-y-2">
-              <div className="flex items-end justify-between gap-2">
-                <h4 className="text-lg font-display font-bold text-white leading-snug drop-shadow-xs">
-                  {plan.name}
-                </h4>
-                <span className="text-[11px] font-mono font-medium text-stone-200/90 shrink-0">
-                  {occupancyPercent}% ocupação
-                </span>
-              </div>
-              <div
-                aria-hidden="true"
-                className="w-full h-1 bg-white/15 backdrop-blur-2xs rounded-full overflow-hidden"
-              >
-                <div
-                  className="h-full bg-white/45 rounded-full transition-all duration-700"
-                  style={{ width: `${occupancyPercent}%` }}
-                />
-              </div>
+            <div className="absolute bottom-3 inset-x-4">
+              <h4 className="text-base font-display font-bold text-white leading-snug drop-shadow-xs">
+                {plan.name}
+              </h4>
             </div>
           </div>
 
-          {/* 2. Descrição Concisa & Seletor Direto de Turma/Horário */}
-          <div className="p-4.5 space-y-3">
+          {/* 2. Descrição Concisa + 1 Linha Limpa de Horário e Vagas */}
+          <div className="p-4 space-y-3">
             <p className="text-xs text-stone-600 leading-relaxed line-clamp-2">
               {plan.description}
             </p>
 
-            {turmaResolution && turmaResolution.allCohorts.length > 0 ? (
-              <div className="space-y-1.5">
-                {turmaResolution.allCohorts.map((cohort) => {
-                  const isFull = cohort.enrolledCount >= cohort.capacity;
-                  const spotsLeft = Math.max(0, cohort.capacity - cohort.enrolledCount);
-                  const formattedSchedule = cohort.dayOfWeek.includes('(')
-                    ? cohort.dayOfWeek
-                    : `${cohort.dayOfWeek} · ${cohort.timeRange}`;
-                  const isSelectedCohort =
-                    (selectedCohortByService[plan.id] ||
-                      turmaResolution.recommendedCohort?.id) === cohort.id;
-                  return (
-                    <button
-                      key={cohort.id}
-                      type="button"
-                      disabled={isFull}
-                      onClick={() =>
-                        setSelectedCohortByService((prev) => ({
-                          ...prev,
-                          [plan.id]: cohort.id,
-                        }))
-                      }
-                      className={`w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${
-                        isFull
-                          ? 'bg-stone-50 border-stone-200 text-stone-400 cursor-not-allowed'
-                          : isSelectedCohort
-                          ? 'bg-amber-50/75 border-amber-500/80 text-stone-900 font-semibold shadow-2xs'
-                          : 'bg-stone-50/50 border-stone-200/80 text-stone-700 hover:bg-white hover:border-stone-300'
-                      }`}
-                    >
-                      <span className="truncate inline-flex items-center gap-2">
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            isFull
-                              ? 'bg-stone-300'
-                              : isSelectedCohort
-                              ? 'bg-amber-500 ring-2 ring-amber-400/30'
-                              : 'bg-emerald-400'
-                          }`}
-                        />
-                        <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                        <span className="truncate">{formattedSchedule}</span>
-                      </span>
-                      <span
-                        className={`font-mono text-[11px] px-2 py-0.5 rounded-md shrink-0 ${
-                          isFull
-                            ? 'bg-stone-100 text-stone-500 font-medium'
-                            : spotsLeft <= 2
-                            ? 'bg-amber-100/80 text-amber-900 font-medium'
-                            : 'bg-emerald-50/90 text-emerald-800 font-medium'
-                        }`}
-                      >
-                        {isFull
-                          ? 'Lotada'
-                          : `${spotsLeft} ${spotsLeft === 1 ? 'vaga' : 'vagas'}`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div>
-                <div className="px-3 py-2 rounded-xl border border-stone-200/80 bg-stone-50/60 text-xs flex items-center justify-between gap-2 text-stone-700">
-                  <span className="truncate inline-flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    <span>
-                      {plan.id === 'srv_16_aula_privada'
-                        ? 'Segundas a Quartas · 10:20 – 15:00'
-                        : 'Segundas a Sábados · 07:00 – 21:10'}
-                    </span>
-                  </span>
-                </div>
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-2 text-xs text-stone-600 pt-1">
+              <span className="truncate inline-flex items-center gap-1.5 min-w-0">
+                <Clock className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                <span className="truncate">{primaryScheduleText}</span>
+              </span>
+              {plan.category === 'mensalidades' && (
+                <span className="font-mono text-[11px] text-stone-500 shrink-0">
+                  {spotsSummaryText}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* 3. Rodapé Limpo: Preço Mensal + Botão de Inscrição */}
-        <div className="px-4.5 py-3.5 bg-stone-50/70 border-t border-stone-100 flex items-center justify-between gap-3">
+        {/* 3. Rodapé Limpo: Preço Mensal + Ação Clara */}
+        <div className="px-4 py-3.5 bg-stone-50/70 border-t border-stone-100 flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-1">
             <span className="text-base font-mono font-bold text-stone-900 tabular-nums">
               {formatKwanza(plan.priceKwanza)}
@@ -1011,11 +939,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
           <button
             type="button"
-            onClick={() => handleQuickAdd(plan)}
-            className={`px-4 py-2.5 text-xs font-semibold rounded-xl transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-2xs ${
+            onClick={() => handleOpenPlanAcquisition(plan, 'simples')}
+            className={`px-4 py-2 text-xs font-semibold rounded-xl transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               isAdded
                 ? 'bg-emerald-700 text-white'
-                : 'bg-stone-900 hover:bg-amber-600 text-white'
+                : 'bg-stone-900 hover:bg-amber-700 text-white'
             }`}
           >
             {isAdded ? (
@@ -1025,8 +953,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               </>
             ) : (
               <>
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>Escolher Prática</span>
+                <span>Adquirir Plano</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </>
             )}
           </button>
@@ -1670,6 +1598,22 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       )}
 
       {/* ===================================================================== */}
+      {/* APRESENTAÇÃO DA ILU — PROPOSTA PARA A COMUNIDADE (TEXTO PURO)         */}
+      {/* ===================================================================== */}
+      {isHomeWellnessView && (
+        <section
+          id="apresentacao-ilu"
+          aria-label="Apresentação da Ilu Academy — Proposta para a Comunidade"
+          className="px-2 pt-2 pb-1 sm:pt-4 sm:pb-2 text-center"
+        >
+          <h1 className="max-w-4xl mx-auto text-2xl sm:text-3xl lg:text-[32px] font-display font-bold text-stone-900 leading-[1.24] tracking-tight text-balance">
+            {siteContent.communityPresentationText ||
+              'A Ilu Academy é uma comunidade que proporciona saúde e bem-estar ao corpo e à mente por via da dança, capoeira e condicionamento físico.'}
+          </h1>
+        </section>
+      )}
+
+      {/* ===================================================================== */}
       {/* CARROSSEL DE VÍDEOS E IMAGENS — ILU ACADEMY KILAMBA (CC HOKAVANGO)     */}
       {/* ===================================================================== */}
       {showHeroCarousel && (
@@ -1683,12 +1627,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             {/* Core Message & Single Call to Action */}
             <div className="space-y-5 my-auto">
               <div className="space-y-3.5">
-                <h1
+                <h2
                   className="font-display font-bold tracking-tight text-white leading-[1.12]"
                   style={{ fontSize: 'clamp(1.75rem, 2.7vw, 2.45rem)', textWrap: 'balance' }}
                 >
                   {activeSlide.headline}
-                </h1>
+                </h2>
 
                 <p className={`text-sm sm:text-[15px] leading-relaxed max-w-xl line-clamp-4 ${activeSlideTheme.messageClasses}`}>
                   {activeSlide.message}
@@ -1782,232 +1726,73 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* PILARES CORPO & MENTE (EXIBIDO NA HOME 'ILU' COMO FILOSOFIA)          */}
-      {/* ===================================================================== */}
-      {isHomeWellnessView && (
-      <section aria-label="Pilares de Saúde e Bem-Estar Ilu" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-display font-bold text-stone-900">
-              {siteContent.pillarsHeading}
-            </h2>
-          </div>
-          {selectedWellnessPillar !== 'todos' && (
-            <button
-              type="button"
-              onClick={() => setSelectedWellnessPillar('todos')}
-              className="text-xs font-semibold text-amber-800 hover:underline self-start sm:self-auto"
-            >
-              Mostrar todos os programas
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {WELLNESS_PILLARS.map((pillar) => {
-            const isSelected = selectedWellnessPillar === pillar.id;
-            const matchingPlans = filterPlansByWellnessPillar(classPlans, pillar.id);
-            const categoryLabels: string[] = [];
-            if (matchingPlans.some((p) => p.ageGroup === 'criancas')) {
-              categoryLabels.push('Infantis');
-            }
-            if (matchingPlans.some((p) => p.ageGroup === 'juvenis')) {
-              categoryLabels.push('Juvenis');
-            }
-            if (matchingPlans.some((p) => p.ageGroup === 'adultos')) {
-              categoryLabels.push('Adultos');
-            }
-            const categoryBadgeLabel =
-              categoryLabels.length > 0
-                ? categoryLabels.join(' · ')
-                : pillar.id === 'desenvolvimento_jovem'
-                ? 'Infantis · Juvenis'
-                : 'Adultos';
-            return (
-              <button
-                key={pillar.id}
-                type="button"
-                onClick={() =>
-                  setSelectedWellnessPillar((prev) =>
-                    prev === pillar.id ? 'todos' : pillar.id
-                  )
-                }
-                className={`group text-left p-5 rounded-2xl border transition-all duration-300 flex flex-col justify-between space-y-3 relative overflow-hidden hover:-translate-y-0.5 ${
-                  isSelected
-                    ? 'bg-stone-900 text-white border-amber-500 ring-2 ring-amber-500/25 shadow-md'
-                    : 'bg-white text-stone-900 border-stone-200/90 hover:border-amber-600/50 hover:shadow-sm'
-                }`}
-              >
-                <div
-                  className={`absolute top-0 inset-x-0 h-1 transition-colors ${
-                    isSelected
-                      ? 'bg-amber-500'
-                      : 'bg-amber-500/25 group-hover:bg-amber-500'
-                  }`}
-                />
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md ${
-                        isSelected
-                          ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
-                          : 'bg-amber-50 text-amber-900 border border-amber-200/60'
-                      }`}
-                    >
-                      {categoryBadgeLabel}
-                    </span>
-                    {isSelected && (
-                      <span className="text-[10px] font-semibold text-amber-400">
-                        Filtro Ativo
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className={`text-sm font-display font-bold leading-snug ${
-                      isSelected ? 'text-white' : 'text-stone-900'
-                    }`}
-                  >
-                    {pillar.title}
-                  </p>
-                  <p
-                    className={`text-xs font-semibold ${
-                      isSelected ? 'text-amber-300' : 'text-amber-800'
-                    }`}
-                  >
-                    {pillar.subtitle}
-                  </p>
-                </div>
-                <p
-                  className={`text-xs leading-relaxed ${
-                    isSelected ? 'text-stone-300' : 'text-stone-600'
-                  }`}
-                >
-                  {pillar.outcome}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      )}
-
-      {/* ===================================================================== */}
-      {/* SECÇÃO 1: PLANOS DE AULAS & BEM-ESTAR (INFANTIS, JUVENIS E ADULTOS)   */}
+      {/* SECÇÃO 1: PLANOS DE AULAS — 3 TIERS CLAROS + VÍDEOS DAS PRÁTICAS      */}
       {/* ===================================================================== */}
       {showPlansSection && (
-      <section id="planos-aulas" className="space-y-8 scroll-mt-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-stone-200 pb-4">
-          <div>
-            <h2 className="text-2xl font-display font-bold text-stone-900">
-              {isHomeWellnessView
-                ? siteContent.plansHeading
-                : selectedPlanAgeTab === 'criancas'
-                ? 'Planos Infantis (3 aos 10 anos)'
-                : selectedPlanAgeTab === 'juvenis'
-                ? 'Planos Juvenis (9 aos 15 anos)'
-                : selectedPlanAgeTab === 'adultos'
-                ? 'Planos Adultos (+16 anos)'
-                : selectedPlanAgeTab === 'planos_personalizados'
-                ? 'Planos Personalizados (Aulas Privadas, Coreografias & Mentoria 1-on-1)'
-                : selectedPlanAgeTab === 'servicos'
-                ? 'Experiências Avulso (Isentas de Taxa de Inscrição)'
-                : selectedPlanAgeTab === 'sazonais'
-                ? 'Exames & Eventos Sazonais (Período Específico)'
-                : siteContent.plansHeading}
-            </h2>
-          </div>
+      <section id="planos-aulas" className="space-y-10 scroll-mt-24">
+        {/* Cabeçalho Centrado e Limpo */}
+        <div className="text-center max-w-2xl mx-auto space-y-2 pt-2">
+          <h2 className="text-2xl sm:text-3xl font-display font-bold text-stone-900 tracking-tight">
+            {selectedPlanAgeTab === 'planos_personalizados'
+              ? 'Planos Personalizados (1-on-1)'
+              : selectedPlanAgeTab === 'servicos'
+              ? 'Aulas Avulso'
+              : selectedPlanAgeTab === 'sazonais'
+              ? 'Exames & Eventos Sazonais'
+              : 'Escolha o Seu Plano na Ilu Academy'}
+          </h2>
+          <p className="text-sm text-stone-600">
+            {selectedPlanAgeTab === 'planos_personalizados' ||
+            selectedPlanAgeTab === 'servicos' ||
+            selectedPlanAgeTab === 'sazonais'
+              ? 'Modalidades flexíveis e eventos especiais sem compromisso mensal.'
+              : 'Compare os 3 planos, escolha a duração e selecione a sua prática em segundos.'}
+          </p>
 
-          <div
-            role="tablist"
-            aria-label="Faixas Etárias dos Planos"
-            className="flex flex-wrap items-center gap-1 p-1 bg-stone-200/80 rounded-lg self-start"
-          >
-            {[
-              { id: 'criancas', label: `Infantis (${fullPlansByAge.criancas.length})` },
-              { id: 'juvenis', label: `Juvenis (${fullPlansByAge.juvenis.length})` },
-              { id: 'adultos', label: `Adultos (${fullPlansByAge.adultos.length})` },
-              { id: 'todos', label: `Todos (${pillarFilteredPlans.length})` },
-              ...(!isHomeWellnessView
-                ? [
-                    {
-                      id: 'planos_personalizados',
-                      label: 'Planos Personalizados (1-on-1)',
-                    },
-                    {
-                      id: 'servicos',
-                      label: `Experiências Avulso (${avulsoExperiences.length})`,
-                    },
-                    {
-                      id: 'sazonais',
-                      label: `Exames & Eventos Sazonais (${seasonalServices.length})`,
-                    },
-                  ]
-                : []),
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                aria-selected={selectedPlanAgeTab === tab.id}
-                type="button"
-                onClick={() =>
-                  handleSelectPlanAgeSegment(tab.id as PlanAgeSegment)
-                }
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  selectedPlanAgeTab === tab.id
-                    ? 'bg-white text-stone-900 shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Compact Regulamento de Inscrição, Seguro Anual & Penalização de Mora (> 5 dias) */}
-        {!isHomeWellnessView && (
-          <div className="bg-amber-50/70 border border-amber-200/80 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5 text-stone-700">
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-800 shrink-0" />
-              <span className="font-semibold text-stone-900">Regime:</span>
-              <span>
-                Inscrição <strong>{formatKwanza(ENROLLMENT_FEE_KWANZA)}</strong> (isenta em Avulso/Arrendamento) · Seguro Anual{' '}
-                <strong>{formatKwanza(ANNUAL_INSURANCE_FEE_KWANZA)}</strong> · Mora &gt; {LATE_TUITION_GRACE_DAYS} dias (
-                <strong>+{formatKwanza(LATE_TUITION_PENALTY_KWANZA)}</strong>)
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1 shrink-0">
+          {!isHomeWellnessView && (
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-1.5">
               {[
                 {
-                  id: 'primeira_matricula' as const,
-                  label: '1ª Matrícula (+Inscrição +Seguro)',
+                  id: 'adultos' as PlanAgeSegment,
+                  label: 'Planos Mensais & Anuais',
+                  isActive:
+                    selectedPlanAgeTab === 'criancas' ||
+                    selectedPlanAgeTab === 'juvenis' ||
+                    selectedPlanAgeTab === 'adultos' ||
+                    selectedPlanAgeTab === 'todos',
                 },
                 {
-                  id: 'renovacao_anual' as const,
-                  label: 'Renovação Anual (+Seguro)',
+                  id: 'planos_personalizados' as PlanAgeSegment,
+                  label: 'Personalizados (1-on-1)',
+                  isActive: selectedPlanAgeTab === 'planos_personalizados',
                 },
                 {
-                  id: 'renovacao_mensal' as const,
-                  label: 'Mensalidade Corrente',
+                  id: 'servicos' as PlanAgeSegment,
+                  label: `Aulas Avulso (${avulsoExperiences.length})`,
+                  isActive: selectedPlanAgeTab === 'servicos',
                 },
-              ].map((reg) => (
+                {
+                  id: 'sazonais' as PlanAgeSegment,
+                  label: `Eventos Sazonais (${seasonalServices.length})`,
+                  isActive: selectedPlanAgeTab === 'sazonais',
+                },
+              ].map((mode) => (
                 <button
-                  key={reg.id}
+                  key={mode.id}
                   type="button"
-                  onClick={() => onChangeEnrollmentRegime?.(reg.id)}
-                  className={`px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
-                    enrollmentRegime === reg.id
-                      ? 'bg-stone-900 text-white border-stone-900'
-                      : 'bg-white text-stone-700 border-stone-300 hover:border-amber-500'
+                  onClick={() => handleSelectPlanAgeSegment(mode.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    mode.isActive
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-stone-100 text-stone-600 hover:text-stone-900 hover:bg-stone-200/80'
                   }`}
                 >
-                  {reg.label}
+                  {mode.label}
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* 1A. Planos de Aulas Categorizados por Infantis, Juvenis, Adultos, Planos Personalizados, Experiências Avulso ou Exames/Eventos Sazonais */}
         {selectedPlanAgeTab === 'planos_personalizados' ? (
@@ -2305,34 +2090,82 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               )}
             </div>
           </div>
-        ) : (
-          <div className="space-y-8">
-            {ageSectionsToRender.map((ageSection) => (
-              <div
-                key={ageSection.id}
-                id={`plano-categoria-${ageSection.id}`}
-                aria-label={ageSection.title}
-                className="space-y-4 scroll-mt-24"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 border-b border-stone-200/80 pb-2">
-                  <div className="flex items-baseline gap-3">
-                    <h3 className="text-lg font-display font-bold text-stone-900">
-                      {ageSection.title}
-                    </h3>
-                    <span className="text-xs text-stone-500">{ageSection.subtitle}</span>
-                  </div>
-                  <span className="text-xs font-mono text-stone-500">
-                    {ageSection.items.length} práticas
-                  </span>
-                </div>
+        ) : (() => {
+          const activePricingAge: PricingAgeFilter =
+            selectedPlanAgeTab === 'criancas'
+              ? 'criancas'
+              : selectedPlanAgeTab === 'juvenis'
+              ? 'juvenis'
+              : 'adultos';
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {ageSection.items.map((plan) => renderPlanCard(plan))}
-                </div>
+          const activeAgePlans =
+            activePricingAge === 'criancas'
+              ? fullPlansByAge.criancas
+              : activePricingAge === 'juvenis'
+              ? fullPlansByAge.juvenis
+              : fullPlansByAge.adultos;
+
+          const activeAgeTitle =
+            activePricingAge === 'criancas'
+              ? 'Infantis (3–10 anos)'
+              : activePricingAge === 'juvenis'
+              ? 'Juvenis (9–15 anos)'
+              : 'Adultos (+16 anos)';
+
+          return (
+            <div
+              id={`plano-categoria-${activePricingAge}`}
+              className="space-y-6 scroll-mt-24"
+            >
+              {/* 1. Tabela de Preços em 3 Cartões (Simples · Duplo Recomendado · Livre Trânsito) */}
+              <div id="pacotes-mensalidade" className="scroll-mt-24">
+                <PlanPricingTiers
+                  selectedAge={activePricingAge}
+                  onSelectAge={(age) =>
+                    handleSelectPlanAgeSegment(age, { shouldScroll: false })
+                  }
+                  paymentPeriodId={paymentPeriodId}
+                  onChangePaymentPeriodId={(periodId) =>
+                    onChangePaymentPeriodId?.(periodId)
+                  }
+                  enrollmentRegime={enrollmentRegime}
+                  onChangeEnrollmentRegime={(regime) =>
+                    onChangeEnrollmentRegime?.(regime)
+                  }
+                  countsByAge={{
+                    criancas: fullPlansByAge.criancas.length,
+                    juvenis: fullPlansByAge.juvenis.length,
+                    adultos: fullPlansByAge.adultos.length,
+                  }}
+                  onSelectTier={(tierId) => {
+                    const defaultPlan = activeAgePlans[0] || classPlans[0];
+                    if (defaultPlan) {
+                      handleOpenPlanAcquisition(defaultPlan, tierId);
+                    }
+                  }}
+                />
               </div>
-            ))}
-          </div>
-        )}
+
+              {/* 2. Referência Textual Limpa das Práticas Disponíveis (sem imagens nem cartões redundantes) */}
+              <div className="pt-2 text-center max-w-3xl mx-auto space-y-1.5">
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  <span className="font-semibold text-stone-800">
+                    Práticas incluídas em {activeAgeTitle}:
+                  </span>{' '}
+                  {activeAgePlans.map((p) => p.name).join(' · ')}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('agendamento')}
+                  className="text-xs font-semibold text-amber-800 hover:text-amber-900 inline-flex items-center gap-1 transition-colors"
+                >
+                  <span>Consultar mapa completo de horários</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* 1A-Extra: Destaque de Testemunhos na Página Inicial (Home) */}
         {isHomeWellnessView && homeFeaturedTestimonials.length > 0 && (
@@ -2408,619 +2241,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
         )}
 
-        {/* 1B. Pacotes de Bem-Estar (Simples, Duplo, Livre) — Sincronizados com a categoria Infantil, Juvenil ou Adulto selecionada */}
-        {!isHomeWellnessView && (
-        <div
-          id="pacotes-mensalidade"
-          className="space-y-5 pt-4 border-t border-stone-200 scroll-mt-24"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold text-amber-800">
-                Descontos de Grupo (Par -5%, Tribo -7,5%) &amp; Periodicidade (Anual -20%)
-              </p>
-              <h3 className="text-base font-display font-bold text-stone-900">
-                Pacotes Mensais Combinados —{' '}
-                {selectedPlanAgeTab === 'criancas'
-                  ? 'Escalão Infantil'
-                  : selectedPlanAgeTab === 'juvenis'
-                  ? 'Escalão Juvenil'
-                  : selectedPlanAgeTab === 'adultos'
-                  ? 'Escalão Adulto'
-                  : 'Todos os Escalões'}
-              </h3>
-            </div>
-            <span className="text-xs text-stone-500">Lotação: 10 alunos / turma</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {TUITION_PACKAGES.map((pkg) => {
-              const isOpen = openPackageSubmenuId === pkg.id;
-              const isRecommended = pkg.id === 'duplo';
-              const wellnessSubtitle =
-                pkg.id === 'simples'
-                  ? 'Rotina Essencial · 1 prática (2x/semana)'
-                  : pkg.id === 'duplo'
-                  ? 'Equilíbrio Corpo & Mente · 2 práticas (4x/semana)'
-                  : 'Imersão Total Ilu · Livre trânsito semanal';
-              return (
-                <div
-                  key={pkg.id}
-                  className={`relative rounded-xl p-5 flex flex-col justify-between space-y-4 border transition-all duration-300 hover:-translate-y-0.5 ${
-                    isOpen
-                      ? 'bg-white border-amber-600 ring-2 ring-amber-600/20 shadow-md'
-                      : isRecommended
-                      ? 'bg-gradient-to-b from-amber-50/60 to-white border-amber-500/80 shadow-xs hover:shadow-md'
-                      : 'bg-white border-stone-200 hover:border-stone-300 hover:shadow-xs'
-                  }`}
-                >
-                  <div className="space-y-2">
-                    {isRecommended && (
-                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold uppercase tracking-wider">
-                        <Sparkles className="w-3 h-3" />
-                        <span>Mais Escolhido · Equilíbrio Corpo &amp; Mente</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-xs text-stone-500">
-                      <span className="font-semibold text-amber-800">
-                        Pacote {pkg.name}
-                      </span>
-                      <span>{pkg.description}</span>
-                    </div>
-                    <p className="text-2xl font-mono font-bold text-stone-900 tabular-nums">
-                      {formatKwanza(pkg.basePriceKwanza)}
-                      <span className="text-xs font-sans font-normal text-stone-500">
-                        {' '}
-                        / mês
-                      </span>
-                    </p>
-                    <p className="text-xs text-stone-600">{wellnessSubtitle}</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => handleTogglePackageSubmenu(pkg.id)}
-                    className={`w-full py-2.5 px-4 text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
-                      isOpen
-                        ? 'bg-amber-700 text-white'
-                        : isRecommended
-                        ? 'bg-amber-700 hover:bg-amber-600 text-white'
-                        : 'bg-stone-900 hover:bg-stone-800 text-white'
-                    }`}
-                  >
-                    <span>
-                      {isOpen
-                        ? `Fechar Submenu (${pkg.name})`
-                        : `Selecionar Pacote ${pkg.name}`}
-                    </span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Submenu do Pacote selecionado */}
-          {openPackageSubmenuId && (
-            <div
-              role="region"
-              aria-label={`Submenu do Pacote ${activePkg.name}`}
-              className="bg-white border-2 border-amber-600/80 rounded-xl p-6 space-y-5 shadow-xs"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
-                <div>
-                  <p className="text-xs font-semibold text-amber-800">
-                    Submenu · Pacote {activePkg.name} ({activePkg.description})
-                  </p>
-                  <h4 className="text-base font-display font-bold text-stone-900">
-                    {openPackageSubmenuId === 'simples'
-                      ? 'Escolha a Prática do Pacote Simples'
-                      : openPackageSubmenuId === 'duplo'
-                      ? 'Combine as 2 Práticas do Pacote Duplo (Corpo & Mente)'
-                      : 'Prática Principal de Referência (Livre Trânsito)'}
-                  </h4>
-                </div>
-
-                {/* Age Filter inside Submenu: Infantis, Juvenis, Adultos */}
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-lg">
-                    {[
-                      { id: 'criancas', label: 'Infantis' },
-                      { id: 'juvenis', label: 'Juvenis' },
-                      { id: 'adultos', label: 'Adultos' },
-                      { id: 'todos', label: 'Todos' },
-                    ].map((ag) => (
-                      <button
-                        key={ag.id}
-                        type="button"
-                        onClick={() =>
-                          handleSubmenuAgeChange(
-                            ag.id as 'todos' | 'criancas' | 'juvenis' | 'adultos'
-                          )
-                        }
-                        className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 ${
-                          submenuAgeFilter === ag.id
-                            ? 'bg-white text-stone-900 shadow-xs'
-                            : 'text-stone-600 hover:text-stone-900'
-                        }`}
-                      >
-                        {ag.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOpenPackageSubmenuId(null)}
-                    aria-label="Fechar submenu de pacote"
-                    className="p-1.5 text-stone-400 hover:text-stone-900 rounded-lg"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div
-                className={`grid grid-cols-1 ${
-                  openPackageSubmenuId === 'duplo' ? 'md:grid-cols-2' : ''
-                } gap-5`}
-              >
-                {/* 1ª Modalidade (Segmentada em Infantis, Juvenis e Adultos) */}
-                <div className="p-4 bg-stone-50 border border-stone-200 rounded-lg space-y-3">
-                  <label
-                    htmlFor="submenu-modality-1"
-                    className="block text-xs font-semibold text-stone-700"
-                  >
-                    {openPackageSubmenuId === 'duplo' ? '1ª Modalidade' : 'Modalidade'}
-                  </label>
-                  <select
-                    id="submenu-modality-1"
-                    value={primaryServiceId}
-                    onChange={(e) => {
-                      setPrimaryServiceId(e.target.value);
-                      setPackageValidationError(null);
-                    }}
-                    className="w-full px-3 py-2 text-xs font-semibold bg-white border border-stone-300 rounded-lg text-stone-900"
-                  >
-                    {submenuAgeFilter === 'todos' ? (
-                      <>
-                        <optgroup label="Planos Infantis (3 aos 10 anos)">
-                          {fullPlansByAge.criancas.map((srv) => {
-                            const res = resolveTurmaAllocationForService(
-                              srv.id,
-                              schedule,
-                              srv.linkedModalityKey
-                            );
-                            return (
-                              <option key={srv.id} value={srv.id}>
-                                [Infantis] {srv.name} ({res.totalSpotsRemaining} vagas)
-                              </option>
-                            );
-                          })}
-                        </optgroup>
-                        <optgroup label="Planos Juvenis (9 aos 15 anos)">
-                          {fullPlansByAge.juvenis.map((srv) => {
-                            const res = resolveTurmaAllocationForService(
-                              srv.id,
-                              schedule,
-                              srv.linkedModalityKey
-                            );
-                            return (
-                              <option key={srv.id} value={srv.id}>
-                                [Juvenis] {srv.name} ({res.totalSpotsRemaining} vagas)
-                              </option>
-                            );
-                          })}
-                        </optgroup>
-                        <optgroup label="Planos Adultos (+16 anos)">
-                          {fullPlansByAge.adultos.map((srv) => {
-                            const res = resolveTurmaAllocationForService(
-                              srv.id,
-                              schedule,
-                              srv.linkedModalityKey
-                            );
-                            return (
-                              <option key={srv.id} value={srv.id}>
-                                [Adultos] {srv.name} ({res.totalSpotsRemaining} vagas)
-                              </option>
-                            );
-                          })}
-                        </optgroup>
-                      </>
-                    ) : (
-                      submenuFilteredPlans.map((srv) => {
-                        const res = resolveTurmaAllocationForService(
-                          srv.id,
-                          schedule,
-                          srv.linkedModalityKey
-                        );
-                        return (
-                          <option key={srv.id} value={srv.id}>
-                            [{srv.categoryLabel}] {srv.name} ({res.totalSpotsRemaining} vagas)
-                          </option>
-                        );
-                      })
-                    )}
-                  </select>
-
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="font-medium text-stone-800 inline-flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                      <span>{primaryResolution.scheduleSummaryLabel}</span>
-                    </span>
-                    <span
-                      className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded ${
-                        primaryResolution.isPrimaryFull
-                          ? 'bg-amber-100 text-amber-900'
-                          : 'bg-emerald-50 text-emerald-800'
-                      }`}
-                    >
-                      {primaryResolution.isPrimaryFull
-                        ? 'Turma 1 (10/10) → Turma 2'
-                        : `${primaryResolution.recommendedCohort?.enrolledCount ?? 0}/10 alunos`}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 2ª Modalidade (Pacote Duplo — Segmentada em Infantis, Juvenis e Adultos) */}
-                {openPackageSubmenuId === 'duplo' && (
-                  <div className="p-4 bg-stone-50 border border-stone-200 rounded-lg space-y-3">
-                    <label
-                      htmlFor="submenu-modality-2"
-                      className="block text-xs font-semibold text-stone-700"
-                    >
-                      2ª Modalidade
-                    </label>
-                    <select
-                      id="submenu-modality-2"
-                      value={secondaryServiceId}
-                      onChange={(e) => {
-                        setSecondaryServiceId(e.target.value);
-                        setPackageValidationError(null);
-                      }}
-                      className="w-full px-3 py-2 text-xs font-semibold bg-white border border-stone-300 rounded-lg text-stone-900"
-                    >
-                      {submenuAgeFilter === 'todos' ? (
-                        <>
-                          <optgroup label="Planos Infantis (3 aos 10 anos)">
-                            {fullPlansByAge.criancas.map((srv) => {
-                              const res = resolveTurmaAllocationForService(
-                                srv.id,
-                                schedule,
-                                srv.linkedModalityKey
-                              );
-                              return (
-                                <option key={srv.id} value={srv.id}>
-                                  [Infantis] {srv.name} ({res.totalSpotsRemaining} vagas)
-                                </option>
-                              );
-                            })}
-                          </optgroup>
-                          <optgroup label="Planos Juvenis (9 aos 15 anos)">
-                            {fullPlansByAge.juvenis.map((srv) => {
-                              const res = resolveTurmaAllocationForService(
-                                srv.id,
-                                schedule,
-                                srv.linkedModalityKey
-                              );
-                              return (
-                                <option key={srv.id} value={srv.id}>
-                                  [Juvenis] {srv.name} ({res.totalSpotsRemaining} vagas)
-                                </option>
-                              );
-                            })}
-                          </optgroup>
-                          <optgroup label="Planos Adultos (+16 anos)">
-                            {fullPlansByAge.adultos.map((srv) => {
-                              const res = resolveTurmaAllocationForService(
-                                srv.id,
-                                schedule,
-                                srv.linkedModalityKey
-                              );
-                              return (
-                                <option key={srv.id} value={srv.id}>
-                                  [Adultos] {srv.name} ({res.totalSpotsRemaining} vagas)
-                                </option>
-                              );
-                            })}
-                          </optgroup>
-                        </>
-                      ) : (
-                        submenuFilteredPlans.map((srv) => {
-                          const res = resolveTurmaAllocationForService(
-                            srv.id,
-                            schedule,
-                            srv.linkedModalityKey
-                          );
-                          return (
-                            <option key={srv.id} value={srv.id}>
-                              [{srv.categoryLabel}] {srv.name} ({res.totalSpotsRemaining} vagas)
-                            </option>
-                          );
-                        })
-                      )}
-                    </select>
-
-                    <div className="flex items-center justify-between text-xs pt-1">
-                      <span className="font-medium text-stone-800 inline-flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                        <span>{secondaryResolution.scheduleSummaryLabel}</span>
-                      </span>
-                      <span
-                        className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded ${
-                          secondaryResolution.isPrimaryFull
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-emerald-50 text-emerald-800'
-                        }`}
-                      >
-                        {secondaryResolution.isPrimaryFull
-                          ? 'Turma 1 (10/10) → Turma 2'
-                          : `${secondaryResolution.recommendedCohort?.enrolledCount ?? 0}/10 alunos`}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {packageValidationError && (
-                <p role="alert" className="text-xs font-semibold text-red-700">
-                  {packageValidationError} Selecione duas modalidades diferentes.
-                </p>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-stone-100">
-                <div>
-                  <label
-                    htmlFor="group-select"
-                    className="block text-xs font-medium text-stone-600 mb-1"
-                  >
-                    Grupo (Individual, Par ou Tribo)
-                  </label>
-                  <select
-                    id="group-select"
-                    value={selectedGroupId}
-                    onChange={(e) =>
-                      setSelectedGroupId(
-                        e.target.value as 'individual' | 'par' | 'tribo' | 'corporativo'
-                      )
-                    }
-                    className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
-                  >
-                    {GROUP_DISCOUNT_TIERS.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name} ({g.discountPercent > 0 ? `-${g.discountPercent}%` : '0%'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="period-select"
-                    className="block text-xs font-medium text-stone-600 mb-1"
-                  >
-                    Periodicidade
-                  </label>
-                  <select
-                    id="period-select"
-                    value={selectedPeriodId}
-                    onChange={(e) =>
-                      setSelectedPeriodId(
-                        e.target.value as 'mensal' | 'trimestral' | 'semestral' | 'anual'
-                      )
-                    }
-                    className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
-                  >
-                    {PAYMENT_PERIOD_OPTIONS.map((per) => (
-                      <option key={per.id} value={per.id}>
-                        {per.name} ({per.discountPercent > 0 ? `-${per.discountPercent}%` : '0%'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="campaign-select"
-                    className="block text-xs font-medium text-stone-600 mb-1"
-                  >
-                    Campanha Ilu
-                  </label>
-                  <select
-                    id="campaign-select"
-                    value={selectedCampaignId}
-                    onChange={(e) => setSelectedCampaignId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
-                  >
-                    {availableCampaigns.map((camp) => (
-                      <option key={camp.id} value={camp.id}>
-                        {camp.name} ({camp.discountPercent > 0 ? `-${camp.discountPercent}%` : '0%'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-stone-100">
-                <div>
-                  <span className="text-xs text-stone-500">Total do Pacote: </span>
-                  <span className="text-xl font-mono font-bold text-stone-900 tabular-nums">
-                    {formatKwanza(quote.finalTotalKwanza)}
-                  </span>
-                  <span className="text-xs text-stone-500 ml-2">
-                    ({formatKwanza(quote.effectiveMonthlyKwanza)}/mês ·{' '}
-                    {activePeriod.suspensionPolicy})
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleAddConfiguredPackage}
-                  className={`px-5 py-2.5 text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
-                    packageAddedFeedback
-                      ? 'bg-emerald-700 text-white'
-                      : 'bg-amber-700 hover:bg-amber-600 text-white'
-                  }`}
-                >
-                  {packageAddedFeedback ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>Adicionado ao Cesto</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4" />
-                      <span>Confirmar Plano de Adesão</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-        )}
-
-        {/* Convite Editorial Subtil no Final da Home ('ilu') — Sem exibir preços nem catálogo de loja na página inicial */}
+        {/* Atalho Limpo para Dúvidas na Home (sem sobrecarga de cartões) */}
         {isHomeWellnessView && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4">
-            <div className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-amber-800">
-                  Adesão Segmentada · Infantis, Juvenis e Adultos
-                </p>
-                <h3 className="text-lg font-display font-bold text-stone-900">
-                  Construa a Sua Rotina Semanal de Bem-Estar
-                </h3>
-                <p className="text-xs text-stone-600 leading-relaxed">
-                  Consulte os planos de aulas segmentados por fase de vida ou combine modalidades com condições especiais para Pares e Famílias.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeStoreSection?.('planos', 'criancas')}
-                  className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg transition-colors"
-                >
-                  Planos Infantis
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeStoreSection?.('planos', 'juvenis')}
-                  className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg transition-colors"
-                >
-                  Planos Juvenis
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeStoreSection?.('planos', 'adultos')}
-                  className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg transition-colors"
-                >
-                  Planos Adultos
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-amber-800">
-                  Loja Oficial &amp; Artigos Disponíveis para Venda
-                </p>
-                <h3 className="text-lg font-display font-bold text-stone-900">
-                  Loja Ilu Academy — Uniformes, Calçado &amp; Instrumentos
-                </h3>
-                <p className="text-xs text-stone-600 leading-relaxed">
-                  Consulte na Loja todos os artigos disponíveis para venda: uniformes oficiais de Ballet, Dança e Capoeira, sapatilhas e instrumentos artesanais.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeStoreSection?.('uniformes')}
-                  className="px-4 py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-2"
-                >
-                  <Shirt className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Aceder à Loja ({storeArticles.length} Artigos)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChangeStoreSection?.(
-                      'arrendamento',
-                      undefined,
-                      'arrendamento_hora'
-                    )
-                  }
-                  className="px-4 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-semibold rounded-lg transition-colors"
-                >
-                  Explorar Serviços
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Bloco Resumo de FAQ na Home ('ilu') */}
-        {isHomeWellnessView && homePreviewFaqs.length > 0 && (
-          <div
-            id="home-faq-destaque"
-            className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4 mt-4"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-amber-800 inline-flex items-center gap-1.5">
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span>Perguntas Frequentes (FAQ)</span>
-                </p>
-                <h3 className="text-lg font-display font-bold text-stone-900">
-                  Dúvidas Rápidas sobre Matrículas, Seguro, Aulas e Loja
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => onChangeStoreSection?.('faq')}
-                className="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto transition-colors"
-              >
-                <span>Ver Todas as Perguntas ({faqItems.filter((f) => f.published).length})</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              {homePreviewFaqs.map((faq) => (
-                <div
-                  key={faq.id}
-                  className="p-4 rounded-xl bg-stone-50 border border-stone-200/80 flex flex-col justify-between gap-2.5"
-                >
-                  <div className="space-y-1.5">
-                    {faq.highlightBadge && (
-                      <span className="inline-block px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-semibold">
-                        {faq.highlightBadge}
-                      </span>
-                    )}
-                    <h4 className="text-xs font-bold text-stone-900 leading-snug">
-                      {faq.question}
-                    </h4>
-                    <p className="text-[11px] text-stone-600 leading-relaxed line-clamp-3">
-                      {faq.answer}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpenFaqId(faq.id);
-                      onChangeStoreSection?.('faq');
-                    }}
-                    className="text-[11px] font-semibold text-amber-800 hover:underline self-start"
-                  >
-                    Ler resposta completa →
-                  </button>
-                </div>
-              ))}
-            </div>
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-stone-200/80">
+            <p className="text-xs text-stone-600">
+              Tem dúvidas sobre 1.ª matrícula, seguro anual, horários ou uniformes?
+            </p>
+            <button
+              type="button"
+              onClick={() => onChangeStoreSection?.('faq')}
+              className="text-xs font-semibold text-stone-900 hover:text-amber-800 inline-flex items-center gap-1.5 self-start sm:self-auto transition-colors whitespace-nowrap"
+            >
+              <span>Ver Perguntas Frequentes</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
       </section>
@@ -5275,7 +4509,31 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       <PlanVideoLightboxModal
         plan={expandedVideoPlan}
         onClose={() => setExpandedVideoPlan(null)}
-        onSelectPlan={(selectedPlan) => handleQuickAdd(selectedPlan)}
+        onSelectPlan={(selectedPlan) => {
+          setExpandedVideoPlan(null);
+          handleOpenPlanAcquisition(selectedPlan, 'simples');
+        }}
+      />
+
+      <PlanAcquisitionModal
+        plan={acquiringPlanState?.plan ?? null}
+        initialPackageType={acquiringPlanState?.initialPackageType ?? 'simples'}
+        classPlans={classPlans}
+        schedule={schedule}
+        enrollmentRegime={enrollmentRegime}
+        paymentPeriodId={paymentPeriodId}
+        onChangeEnrollmentRegime={onChangeEnrollmentRegime}
+        onChangePaymentPeriodId={onChangePaymentPeriodId}
+        onClose={() => setAcquiringPlanState(null)}
+        onConfirmAdd={({ product, selectedCord, openCheckoutNow }) => {
+          onAddToCart(product, { selectedCord });
+          setRecentlyAddedId(acquiringPlanState?.plan.id ?? product.id);
+          setTimeout(() => setRecentlyAddedId(null), 1600);
+          setAcquiringPlanState(null);
+          if (openCheckoutNow) {
+            onOpenCheckout();
+          }
+        }}
       />
     </div>
   );

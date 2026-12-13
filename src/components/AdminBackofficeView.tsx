@@ -2315,6 +2315,53 @@ export const AdminBackofficeView: React.FC<AdminBackofficeViewProps> = ({
                     />
                   </div>
 
+                  <div className="md:col-span-2 pt-3 border-t border-stone-200 space-y-3">
+                    <div>
+                      <label
+                        htmlFor="cms-community-title"
+                        className="block text-xs font-semibold text-stone-700 mb-1"
+                      >
+                        Título da Secção de Apresentação da Ilu (Comunidade)
+                      </label>
+                      <input
+                        id="cms-community-title"
+                        type="text"
+                        value={
+                          siteContent.communityPresentationTitle ||
+                          'A Nossa Proposta para a Comunidade'
+                        }
+                        onChange={(e) =>
+                          onUpdateSiteContent({
+                            communityPresentationTitle: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="cms-community-text"
+                        className="block text-xs font-semibold text-stone-700 mb-1"
+                      >
+                        Texto de Apresentação / Proposta para a Comunidade
+                      </label>
+                      <textarea
+                        id="cms-community-text"
+                        rows={3}
+                        value={
+                          siteContent.communityPresentationText ||
+                          'A Ilu Academy é uma comunidade que proporciona saúde e bem-estar ao corpo e à mente por via da dança, capoeira e condicionamento físico.'
+                        }
+                        onChange={(e) =>
+                          onUpdateSiteContent({
+                            communityPresentationText: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
                   {/* Redes Sociais Oficiais — Edição Rápida (@utilizador ou Link Completo) */}
                   <div className="md:col-span-2 pt-3 border-t border-stone-200 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

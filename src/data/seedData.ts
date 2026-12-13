@@ -328,6 +328,10 @@ export const INITIAL_SITE_CONTENT: SiteInstitutionalContent = {
   pillarsHeading: 'Programa de Saúde & Bem-Estar',
   plansHeading: 'Planos de Saúde & Bem-Estar - Infantis, Juvenis e Adultos',
   plansSubheading: 'Adesão & Pacotes Regulares · Turmas de 10 Alunos',
+  communityPresentationTitle: 'A Nossa Proposta para a Comunidade',
+  communityPresentationText:
+    'A Ilu Academy é uma comunidade que proporciona saúde e bem-estar ao corpo e à mente por via da dança, capoeira e condicionamento físico.',
+  communityPresentationImageUrl: ILU_STUDIO_SPACE_IMAGE_URL,
   defaultHeroImageUrl: HERO_IMAGE_URL,
   instagramUrl: 'https://www.instagram.com/ilu.academy.ao',
   facebookUrl: 'https://www.facebook.com/iluacademy.ao',

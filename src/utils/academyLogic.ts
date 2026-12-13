@@ -1516,6 +1516,9 @@ export interface SiteInstitutionalContent {
   pillarsHeading: string;
   plansHeading: string;
   plansSubheading: string;
+  communityPresentationTitle?: string;
+  communityPresentationText?: string;
+  communityPresentationImageUrl?: string;
   defaultHeroImageUrl: string;
   instagramUrl: string;
   facebookUrl: string;
@@ -2148,16 +2151,86 @@ export function calculateCartSubtotal(items: CartItem[]): number {
 
 export type PaymentPeriodicityId = 'mensal' | 'trimestral' | 'semestral' | 'anual';
 
+export interface UploadedIdentityDocument {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  previewUrl?: string;
+}
+
 export interface EnrolledStudentProfile {
   id: string;
   fullName: string;
+  birthDate?: string;
   birthDateOrAge: string;
   documentId: string;
+  studentBiCopy?: UploadedIdentityDocument | null;
   isMinor: boolean;
   guardianName?: string;
+  guardianDocumentId?: string;
+  guardianBirthDate?: string;
   guardianPhone?: string;
   guardianEmail?: string;
   guardianRelation?: string;
+  guardianBiCopy?: UploadedIdentityDocument | null;
+}
+
+export const MAX_IDENTITY_DOC_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_IDENTITY_DOC_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+export function calculateAgeFromBirthDate(birthDateIso?: string): number | null {
+  if (!birthDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(birthDateIso.trim())) {
+    return null;
+  }
+  const [yearStr, monthStr, dayStr] = birthDateIso.trim().split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  if (!year || !month || !day || year < 1900 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const today = new Date();
+  let age = today.getFullYear() - year;
+  const monthDiff = today.getMonth() + 1 - month;
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
+    age -= 1;
+  }
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+
+export function validateIdentityDocumentFile(file: {
+  name: string;
+  type: string;
+  size: number;
+}): { valid: boolean; error?: string } {
+  const mime = (file.type || '').toLowerCase();
+  const extAllowed = /\.(jpe?g|png|webp|pdf)$/i.test(file.name || '');
+  const isMimeAllowed = (ALLOWED_IDENTITY_DOC_MIME_TYPES as readonly string[]).includes(mime);
+  if (!isMimeAllowed && !extAllowed) {
+    return {
+      valid: false,
+      error: 'Formato não suportado. Carregue a cópia do BI em PDF, JPG, PNG ou WEBP.',
+    };
+  }
+  if (file.size <= 0) {
+    return {
+      valid: false,
+      error: 'O ficheiro selecionado está vazio. Escolha uma cópia válida do BI.',
+    };
+  }
+  if (file.size > MAX_IDENTITY_DOC_BYTES) {
+    return {
+      valid: false,
+      error: 'A cópia do BI excede o limite de 5 MB. Reduza o tamanho do ficheiro e tente novamente.',
+    };
+  }
+  return { valid: true };
 }
 
 export function resolveAutoGroupDiscountForCount(enrollmentsCount: number): {
@@ -2270,6 +2343,101 @@ export function validateFirstEnrollmentProfiles(params: {
       ) {
         errors.push(
           `${label} (Aluno Menor): O e-mail do Encarregado de Educação é obrigatório.`
+        );
+      }
+    }
+  });
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
+export function validateCheckoutEnrollmentProfiles(params: {
+  enrollmentRegime: EnrollmentRegimeType;
+  hasClassEnrollment: boolean;
+  profiles: EnrolledStudentProfile[];
+}): {
+  valid: boolean;
+  errors: string[];
+} {
+  if (!params.hasClassEnrollment) {
+    return { valid: true, errors: [] };
+  }
+
+  const isFirstEnrollment = params.enrollmentRegime === 'primeira_matricula';
+  const actionLabel = isFirstEnrollment ? 'Inscrição' : 'Renovação';
+  const errors: string[] = [];
+
+  if (!params.profiles || params.profiles.length === 0) {
+    return {
+      valid: false,
+      errors: [`É obrigatório registar os dados de pelo menos 1 aluno para a ${actionLabel.toLowerCase()}.`],
+    };
+  }
+
+  params.profiles.forEach((profile, index) => {
+    const label = `${actionLabel} · Aluno #${index + 1}`;
+    const studentAge = calculateAgeFromBirthDate(profile.birthDate);
+
+    if (!profile.fullName || profile.fullName.trim().length < 3) {
+      errors.push(`${label}: O nome completo do aluno é obrigatório.`);
+    }
+    if (!profile.documentId || profile.documentId.trim().length < 4) {
+      errors.push(`${label}: O n.º do BI / Cédula do aluno é obrigatório.`);
+    }
+    if (!profile.birthDate || studentAge === null) {
+      errors.push(`${label}: Indique uma data de nascimento válida para o aluno.`);
+    } else if (!profile.isMinor && studentAge < 18) {
+      errors.push(
+        `${label}: A data de nascimento indica ${studentAge} anos (menor de idade). Selecione "Aluno Menor (< 18 anos)" e preencha os dados do Encarregado responsável.`
+      );
+    }
+
+    if (isFirstEnrollment && !profile.studentBiCopy) {
+      errors.push(`${label}: Carregue a cópia do BI / Cédula do aluno.`);
+    }
+
+    if (profile.isMinor) {
+      const guardianAge = calculateAgeFromBirthDate(profile.guardianBirthDate);
+
+      if (!profile.guardianName || profile.guardianName.trim().length < 3) {
+        errors.push(
+          `${label} (Aluno Menor): O nome completo do Encarregado responsável é obrigatório.`
+        );
+      }
+      if (!profile.guardianDocumentId || profile.guardianDocumentId.trim().length < 4) {
+        errors.push(
+          `${label} (Aluno Menor): O n.º do BI do Encarregado responsável é obrigatório.`
+        );
+      }
+      if (!profile.guardianBirthDate || guardianAge === null) {
+        errors.push(
+          `${label} (Aluno Menor): A data de nascimento do Encarregado responsável é obrigatória.`
+        );
+      } else if (guardianAge < 18) {
+        errors.push(
+          `${label} (Aluno Menor): O Encarregado responsável pela inscrição deve ter pelo menos 18 anos.`
+        );
+      }
+      if (!profile.guardianPhone || profile.guardianPhone.trim().length < 6) {
+        errors.push(
+          `${label} (Aluno Menor): O telemóvel / WhatsApp do Encarregado responsável é obrigatório.`
+        );
+      }
+      if (
+        !profile.guardianEmail ||
+        profile.guardianEmail.trim().length < 5 ||
+        !profile.guardianEmail.includes('@')
+      ) {
+        errors.push(
+          `${label} (Aluno Menor): O e-mail do Encarregado responsável é obrigatório.`
+        );
+      }
+      if (isFirstEnrollment && !profile.guardianBiCopy) {
+        errors.push(
+          `${label} (Aluno Menor): Carregue a cópia do BI do Encarregado responsável pela inscrição.`
         );
       }
     }

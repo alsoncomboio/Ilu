@@ -4318,6 +4318,7 @@ export function buildSeoMetadataForView(params: {
     : `/${params.pagePathname}`;
   const canonicalUrl = `${safeOrigin}${cleanPath}`;
   const ogImageUrl = `${safeOrigin}/og-cover.jpg`;
+  const logoUrl = `${safeOrigin}/ilu-logo-search.png`;
 
   const sectionCopy: Record<
     SeoActiveViewSection,
@@ -4402,11 +4403,33 @@ export function buildSeoMetadataForView(params: {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'SportsActivityLocation',
+        '@type': 'WebSite',
+        '@id': `${safeOrigin}/#website`,
+        url: `${safeOrigin}/`,
         name: brand,
+        alternateName: ['Iluacademy', 'ILU Academy'],
+        inLanguage: 'pt-AO',
+        publisher: {
+          '@id': `${safeOrigin}/#organization`,
+        },
+      },
+      {
+        '@type': ['Organization', 'SportsActivityLocation'],
+        '@id': `${safeOrigin}/#organization`,
+        name: brand,
+        alternateName: 'Iluacademy',
         url: canonicalUrl,
         description: chosen.description,
-        image: ogImageUrl,
+        logo: {
+          '@type': 'ImageObject',
+          '@id': `${safeOrigin}/#logo`,
+          url: logoUrl,
+          contentUrl: logoUrl,
+          width: 512,
+          height: 512,
+          caption: `Logótipo oficial da ${brand}`,
+        },
+        image: [logoUrl, ogImageUrl],
         telephone: (params.siteContent.whatsappContact || '+244 923 410 882').trim(),
         priceRange: '25.000 AKZ - 50.000 AKZ',
         address: {

@@ -425,14 +425,21 @@ export default function App() {
         ) {
           merged.plansHeading = INITIAL_SITE_CONTENT.plansHeading;
         }
-        if (
-          merged.brandLogoUrl &&
-          merged.brandLogoUrl.startsWith('data:image/svg+xml') &&
-          (merged.brandLogoUrl.includes('stroke-dasharray') ||
-            merged.brandLogoUrl.includes('%23D97706') ||
-            merged.brandLogoUrl.includes('#D97706'))
-        ) {
+        const logoMigratedFlag = window.localStorage.getItem('ilu_logo_transparent_v2');
+        const isStaleBlackOrPlaceholderLogo =
+          !merged.brandLogoUrl ||
+          merged.brandLogoUrl.includes('ilu_logo_09679fcc') ||
+          (merged.brandLogoUrl.startsWith('data:image/svg+xml') &&
+            (merged.brandLogoUrl.includes('stroke-dasharray') ||
+              merged.brandLogoUrl.includes('%23D97706') ||
+              merged.brandLogoUrl.includes('#D97706'))) ||
+          (!logoMigratedFlag && merged.brandLogoUrl.startsWith('data:image/'));
+
+        if (isStaleBlackOrPlaceholderLogo) {
           merged.brandLogoUrl = DEFAULT_ILU_LOGO_DATA_URL;
+        }
+        if (!logoMigratedFlag) {
+          window.localStorage.setItem('ilu_logo_transparent_v2', '1');
         }
         return merged;
       }
@@ -518,6 +525,7 @@ export default function App() {
     upsertMeta('property', 'og:description', seo.description);
     upsertMeta('property', 'og:url', seo.canonicalUrl);
     upsertMeta('property', 'og:image', seo.ogImageUrl);
+    upsertMeta('property', 'og:logo', `${window.location.origin}/ilu-logo-search.png`);
     upsertMeta('property', 'og:site_name', siteContent.brandName || 'Ilu Academy');
     upsertMeta('name', 'twitter:title', seo.title);
     upsertMeta('name', 'twitter:description', seo.description);
@@ -541,18 +549,6 @@ export default function App() {
       document.head.appendChild(jsonLdScript);
     }
     jsonLdScript.textContent = JSON.stringify(seo.structuredData);
-
-    const activeIconHref =
-      siteContent.brandLogoUrl && siteContent.brandLogoUrl !== DEFAULT_ILU_LOGO_DATA_URL
-        ? siteContent.brandLogoUrl
-        : '/favicon.png';
-    let iconLink = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!iconLink) {
-      iconLink = document.createElement('link');
-      iconLink.setAttribute('rel', 'icon');
-      document.head.appendChild(iconLink);
-    }
-    iconLink.setAttribute('href', activeIconHref);
   }, [activeTab, activeStoreSection, siteContent, faqItems]);
 
   const effectiveHeroSlides = mergeCampaignsIntoHeroSlides(

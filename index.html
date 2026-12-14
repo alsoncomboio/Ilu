@@ -14,13 +14,19 @@
     />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#151E29" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
 
     <!-- OpenGraph (WhatsApp, Facebook, LinkedIn, Instagram) -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_AO" />
     <meta property="og:site_name" content="Ilu Academy" />
+    <meta property="og:logo" content="https://iluacademy.ao/ilu-logo-search.png" />
     <meta
       property="og:title"
       content="Ilu Academy — Dança, Capoeira &amp; Bem-Estar no Kilamba, Luanda"
@@ -29,7 +35,7 @@
       property="og:description"
       content="Aulas de Ballet, Capoeira, Kizomba, Danças Urbanas e Flexibilidade na Centralidade do Kilamba, Luanda. Turmas de 10 alunos, loja oficial e matrícula online."
     />
-    <meta property="og:image" content="/og-cover.jpg" />
+    <meta property="og:image" content="https://iluacademy.ao/og-cover.jpg" />
     <meta
       property="og:image:alt"
       content="Aulas de Capoeira e Dança no estúdio da Ilu Academy na Centralidade do Kilamba, Luanda"
@@ -45,22 +51,48 @@
       name="twitter:description"
       content="Aulas de Ballet, Capoeira, Kizomba, Danças Urbanas e Flexibilidade na Centralidade do Kilamba, Luanda. Turmas de 10 alunos, loja oficial e matrícula online."
     />
-    <meta name="twitter:image" content="/og-cover.jpg" />
+    <meta name="twitter:image" content="https://iluacademy.ao/og-cover.jpg" />
     <meta
       name="twitter:image:alt"
       content="Aulas de Capoeira e Dança no estúdio da Ilu Academy na Centralidade do Kilamba, Luanda"
     />
 
-    <!-- Schema.org Structured Data (LocalBusiness + FAQPage) -->
+    <!-- Schema.org Structured Data (Organization + WebSite + LocalBusiness + FAQPage) -->
     <script id="ilu-structured-data" type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@graph": [
           {
-            "@type": "SportsActivityLocation",
+            "@type": "WebSite",
+            "@id": "https://iluacademy.ao/#website",
+            "url": "https://iluacademy.ao/",
             "name": "Ilu Academy",
+            "alternateName": ["Iluacademy", "ILU Academy"],
+            "inLanguage": "pt-AO",
+            "publisher": {
+              "@id": "https://iluacademy.ao/#organization"
+            }
+          },
+          {
+            "@type": ["Organization", "SportsActivityLocation"],
+            "@id": "https://iluacademy.ao/#organization",
+            "name": "Ilu Academy",
+            "alternateName": "Iluacademy",
+            "url": "https://iluacademy.ao/",
             "description": "Academia de Dança, Capoeira, Saúde e Bem-Estar (Corpo & Mente) na Centralidade do Kilamba, Luanda, com turmas reduzidas de até 10 alunos, loja oficial e aluguer de estúdio.",
-            "image": "/og-cover.jpg",
+            "logo": {
+              "@type": "ImageObject",
+              "@id": "https://iluacademy.ao/#logo",
+              "url": "https://iluacademy.ao/ilu-logo-search.png",
+              "contentUrl": "https://iluacademy.ao/ilu-logo-search.png",
+              "width": 512,
+              "height": 512,
+              "caption": "Logótipo oficial da Ilu Academy"
+            },
+            "image": [
+              "https://iluacademy.ao/ilu-logo-search.png",
+              "https://iluacademy.ao/og-cover.jpg"
+            ],
             "telephone": "+244 923 410 882",
             "priceRange": "25.000 AKZ - 50.000 AKZ",
             "address": {

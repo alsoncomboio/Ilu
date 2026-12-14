@@ -3,4 +3,4 @@ Allow: /
 Disallow: /api/
 Disallow: /auth/
 
-Sitemap: /sitemap.xml
+Sitemap: https://www.iluacademy.ao/sitemap.xml

@@ -307,6 +307,9 @@ export default function App() {
                 refreshed.name = seedMatch.name;
                 refreshed.description = seedMatch.description;
               }
+              if (item.name === 'Kizoma' || item.name === 'Kizoma / Kizomba') {
+                refreshed.name = 'Kizomba';
+              }
               return refreshed;
             }
             if (

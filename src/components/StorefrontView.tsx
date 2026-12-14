@@ -523,6 +523,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     null
   );
 
+  // Filter & expand state for the "As Nossas Aulas" cards row right after the hero carousel
+  const [galleryAgeFilter, setGalleryAgeFilter] = useState<
+    'todos' | 'criancas' | 'juvenis' | 'adultos'
+  >('todos');
+  const [isCoursesGalleryExpanded, setIsCoursesGalleryExpanded] =
+    useState<boolean>(false);
+
   const scrollToElementId = (elementId: string) => {
     setTimeout(() => {
       const el = document.getElementById(elementId);
@@ -1726,7 +1733,193 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* SECÇÃO 1: PLANOS DE AULAS — 3 TIERS CLAROS + VÍDEOS DAS PRÁTICAS      */}
+      {/* AS NOSSAS AULAS — CARTÕES LIMPOS COM BREVE DESCRIÇÃO (3 LINHAS)       */}
+      {/* ===================================================================== */}
+      {showHeroCarousel && classPlans.length > 0 && (() => {
+        const featuredGalleryOrder = [
+          'srv_13_capoeira_adulto',
+          'srv_14_kizomba',
+          'srv_03_baby_ballet',
+          'srv_08_condicionamento',
+        ];
+
+        const orderedAllClasses = [...classPlans].sort((a, b) => {
+          const idxA = featuredGalleryOrder.indexOf(a.id);
+          const idxB = featuredGalleryOrder.indexOf(b.id);
+          if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+          if (idxA !== -1) return -1;
+          if (idxB !== -1) return 1;
+          return 0;
+        });
+
+        const filteredGalleryClasses =
+          galleryAgeFilter === 'todos'
+            ? orderedAllClasses
+            : orderedAllClasses.filter((cls) => cls.ageGroup === galleryAgeFilter);
+
+        const initialVisibleCount = 4;
+        const visibleGalleryClasses = isCoursesGalleryExpanded
+          ? filteredGalleryClasses
+          : filteredGalleryClasses.slice(0, initialVisibleCount);
+        const hiddenCoursesCount = Math.max(
+          0,
+          filteredGalleryClasses.length - initialVisibleCount
+        );
+
+        const galleryFilterTabs: {
+          id: 'todos' | 'criancas' | 'juvenis' | 'adultos';
+          label: string;
+        }[] = [
+          { id: 'todos', label: 'Todas' },
+          { id: 'criancas', label: 'Infantis' },
+          { id: 'juvenis', label: 'Juvenis' },
+          { id: 'adultos', label: 'Adultos' },
+        ];
+
+        return (
+          <section
+            id="aulas-galeria"
+            aria-label="Todas as Aulas da Ilu Academy"
+            className="space-y-6 scroll-mt-24"
+          >
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-2xl sm:text-3xl font-display font-bold text-stone-900 tracking-tight">
+                  As Nossas Aulas
+                </h2>
+                <p className="text-sm text-stone-600">
+                  Conheça cada modalidade e escolha o plano mensal ideal para si ou para a sua família.
+                </p>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Filtrar aulas por faixa etária"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {galleryFilterTabs.map((tab) => {
+                  const isActive = galleryAgeFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        setGalleryAgeFilter(tab.id);
+                        setIsCoursesGalleryExpanded(false);
+                      }}
+                      className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
+                        isActive
+                          ? 'bg-stone-900 text-white border-stone-900'
+                          : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400 hover:text-stone-900'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {visibleGalleryClasses.map((cls) => {
+                const targetAge: PlanAgeSegment =
+                  cls.ageGroup === 'criancas' ||
+                  cls.ageGroup === 'juvenis' ||
+                  cls.ageGroup === 'adultos'
+                    ? cls.ageGroup
+                    : 'adultos';
+                const ageLabel =
+                  targetAge === 'criancas'
+                    ? 'Infantis · 3–10 anos'
+                    : targetAge === 'juvenis'
+                    ? 'Juvenis · 9–15 anos'
+                    : 'Adultos · +16 anos';
+
+                return (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    onClick={() => {
+                      handleSelectPlanAgeSegment(targetAge, { shouldScroll: false });
+                      scrollToElementId('pacotes-mensalidade');
+                    }}
+                    aria-label={`${cls.name} — Ver planos`}
+                    className="group flex flex-col text-left bg-white rounded-2xl border border-stone-200/90 overflow-hidden transition-all duration-200 hover:border-stone-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-stone-100">
+                      {!failedImages[`gallery_${cls.id}`] ? (
+                        <img
+                          src={cls.imageUrl}
+                          alt={cls.name}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({
+                              ...prev,
+                              [`gallery_${cls.id}`]: true,
+                            }))
+                          }
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200 text-stone-400">
+                          <ImageIcon className="w-8 h-8" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-5 flex-1 flex flex-col">
+                      <span className="text-xs font-medium text-stone-500">
+                        {ageLabel}
+                      </span>
+                      <h3 className="mt-1 text-base font-display font-bold text-stone-900 leading-snug group-hover:text-amber-900 transition-colors">
+                        {cls.name}
+                      </h3>
+                      <p className="mt-2 text-sm text-stone-600 leading-relaxed line-clamp-3">
+                        {cls.description}
+                      </p>
+
+                      <div className="mt-auto pt-4 border-t border-stone-100 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 group-hover:text-amber-950 transition-colors whitespace-nowrap">
+                          <span>Ver planos</span>
+                          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {hiddenCoursesCount > 0 && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsCoursesGalleryExpanded((prev) => !prev)}
+                  aria-expanded={isCoursesGalleryExpanded}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-stone-300 bg-white text-sm font-semibold text-stone-800 hover:bg-stone-50 hover:border-stone-400 transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                >
+                  <span>
+                    {isCoursesGalleryExpanded
+                      ? 'Ver menos cursos'
+                      : `Ver mais cursos (+${hiddenCoursesCount})`}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      isCoursesGalleryExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
+      {/* ===================================================================== */}
+      {/* SECÇÃO 1: PLANOS DE AULAS — 3 TIERS CLAROS                            */}
       {/* ===================================================================== */}
       {showPlansSection && (
       <section id="planos-aulas" className="space-y-10 scroll-mt-24">

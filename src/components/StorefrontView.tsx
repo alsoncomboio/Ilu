@@ -529,6 +529,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   >('todos');
   const [isCoursesGalleryExpanded, setIsCoursesGalleryExpanded] =
     useState<boolean>(false);
+  const [preferredGalleryPlanId, setPreferredGalleryPlanId] = useState<
+    string | null
+  >(null);
 
   const scrollToElementId = (elementId: string) => {
     setTimeout(() => {
@@ -1300,7 +1303,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       } · ${customPlanDateIso} ${slotLabelSummary}) — ${customPlanFocus}`,
       category: 'servicos',
       categoryLabel: `Plano Personalizado · Gestor de Sala (${customPlanDateIso} · ${slotLabelSummary})`,
-      priceKwanza: 15000 * customPlanSessionsCount,
+      priceKwanza: 35000 * customPlanSessionsCount,
       unitLabel: `${customPlanSessionsCount} ${
         customPlanSessionsCount === 1 ? 'sessão' : 'sessões'
       }`,
@@ -1663,14 +1666,21 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       e.preventDefault();
                       if (activeSlide.campaignId) {
                         setSelectedCampaignId(activeSlide.campaignId);
-                        setOpenPackageSubmenuId('simples');
                       }
                       if (activeSlide.primaryCtaTarget === '#artigos-loja') {
                         onChangeStoreSection?.('uniformes');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      } else if (activeSlide.primaryCtaTarget === '#pacotes-mensalidade') {
+                        if (!isHomeWellnessView) {
+                          onChangeStoreSection?.('planos');
+                        }
+                        scrollToElementId('pacotes-mensalidade');
                       } else {
-                        onChangeStoreSection?.('planos');
+                        if (!isHomeWellnessView) {
+                          onChangeStoreSection?.('planos');
+                        }
+                        scrollToElementId('planos-aulas');
                       }
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className={`px-6 py-3 text-sm rounded-xl transition-colors inline-flex items-center whitespace-nowrap ${activeSlideTheme.ctaClasses}`}
                   >
@@ -1842,6 +1852,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     key={cls.id}
                     type="button"
                     onClick={() => {
+                      setPreferredGalleryPlanId(cls.id);
+                      setPrimaryServiceId(cls.id);
                       handleSelectPlanAgeSegment(targetAge, { shouldScroll: false });
                       scrollToElementId('pacotes-mensalidade');
                     }}
@@ -2009,7 +2021,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </p>
               </div>
               <span className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 shrink-0">
-                Desde 15.000 AKZ / sessão personalizada
+                35 000 AKZ / sessão personalizada
               </span>
             </div>
 
@@ -2106,10 +2118,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <div>
                     <span className="text-xs text-stone-500 block">
                       Total Plano Personalizado ({customPlanSessionsCount}{' '}
-                      {customPlanSessionsCount === 1 ? 'sessão' : 'sessões'} × 15.000 AKZ):
+                      {customPlanSessionsCount === 1 ? 'sessão' : 'sessões'} × 35 000 AKZ):
                     </span>
                     <span className="text-xl font-mono font-bold text-stone-900 tabular-nums">
-                      {formatKwanza(15000 * customPlanSessionsCount)}
+                      {formatKwanza(35000 * customPlanSessionsCount)}
                     </span>
                   </div>
 
@@ -2314,9 +2326,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <div id="pacotes-mensalidade" className="scroll-mt-24">
                 <PlanPricingTiers
                   selectedAge={activePricingAge}
-                  onSelectAge={(age) =>
-                    handleSelectPlanAgeSegment(age, { shouldScroll: false })
-                  }
+                  onSelectAge={(age) => {
+                    setPreferredGalleryPlanId(null);
+                    handleSelectPlanAgeSegment(age, { shouldScroll: false });
+                  }}
                   paymentPeriodId={paymentPeriodId}
                   onChangePaymentPeriodId={(periodId) =>
                     onChangePaymentPeriodId?.(periodId)
@@ -2330,8 +2343,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     juvenis: fullPlansByAge.juvenis.length,
                     adultos: fullPlansByAge.adultos.length,
                   }}
+                  activeCampaign={
+                    activeCampaign.discountPercent > 0 ? activeCampaign : null
+                  }
+                  onClearCampaign={() => setSelectedCampaignId('nenhuma')}
+                  selectedPracticeName={
+                    activeAgePlans.find((p) => p.id === preferredGalleryPlanId)
+                      ?.name ?? null
+                  }
                   onSelectTier={(tierId) => {
-                    const defaultPlan = activeAgePlans[0] || classPlans[0];
+                    const preferredPlan = activeAgePlans.find(
+                      (p) => p.id === preferredGalleryPlanId
+                    );
+                    const defaultPlan =
+                      preferredPlan || activeAgePlans[0] || classPlans[0];
                     if (defaultPlan) {
                       handleOpenPlanAcquisition(defaultPlan, tierId);
                     }
@@ -2496,7 +2521,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 inline-flex items-center gap-1.5">
                       <Building2 className="w-3.5 h-3.5" />
                       <span>
-                        Serviço 02 · Reserva de Estúdio por Hora · Gestor de Sala Anti-Conflito
+                        Serviço 01 · Reserva de Estúdio por Hora · Gestor de Sala Anti-Conflito
                       </span>
                     </span>
                     <h3 className="text-xl font-display font-bold text-stone-900">
@@ -2666,7 +2691,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-stone-200/80 pb-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                    Serviço 03 · Empresas, Colégios, Embaixadas &amp; Instituições
+                    Serviço 02 · Empresas, Colégios, Embaixadas &amp; Instituições
                   </span>
                   <h3 className="text-xl font-display font-bold text-stone-900">
                     Parcerias Institucionais — Saúde Corporativa, Educação &amp; Cultura
@@ -4715,6 +4740,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         schedule={schedule}
         enrollmentRegime={enrollmentRegime}
         paymentPeriodId={paymentPeriodId}
+        activeCampaign={activeCampaign.discountPercent > 0 ? activeCampaign : null}
         onChangeEnrollmentRegime={onChangeEnrollmentRegime}
         onChangePaymentPeriodId={onChangePaymentPeriodId}
         onClose={() => setAcquiringPlanState(null)}

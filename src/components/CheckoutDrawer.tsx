@@ -123,7 +123,7 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
     session?.displayName || defaultCustomerName
   );
   const [customerPhone, setCustomerPhone] = useState(
-    session?.phone || '+244 923 410 882'
+    session?.phone && session.phone !== '+244 923 410 882' ? session.phone : ''
   );
   const [internalRegime, setInternalRegime] =
     useState<EnrollmentRegimeType>('primeira_matricula');
@@ -154,7 +154,10 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
         : '',
       guardianDocumentId: '',
       guardianBirthDate: '',
-      guardianPhone: session?.phone || '+244 923 410 882',
+      guardianPhone:
+        session?.phone && session.phone !== '+244 923 410 882'
+          ? session.phone
+          : '',
       guardianEmail: session?.email || '',
       guardianRelation: 'Pai / Mãe',
       guardianBiCopy: null,
@@ -252,8 +255,14 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
 
   useEffect(() => {
     if (session) {
+      const safeSessionPhone =
+        session.phone && session.phone !== '+244 923 410 882'
+          ? session.phone
+          : '';
       setCustomerName(session.displayName);
-      setCustomerPhone(session.phone);
+      if (safeSessionPhone) {
+        setCustomerPhone(safeSessionPhone);
+      }
       if (session.legalConsents) {
         setAcceptedDataPolicy(Boolean(session.legalConsents.acceptedDataProtectionPolicy));
         setAuthorizedImageUsage(Boolean(session.legalConsents.authorizedImageUsage));
@@ -265,7 +274,9 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
             return {
               ...p,
               guardianName: p.guardianName?.trim() ? p.guardianName : session.displayName,
-              guardianPhone: p.guardianPhone?.trim() ? p.guardianPhone : session.phone,
+              guardianPhone: p.guardianPhone?.trim()
+                ? p.guardianPhone
+                : safeSessionPhone,
               guardianEmail: p.guardianEmail?.trim() ? p.guardianEmail : session.email,
             };
           }
@@ -1783,8 +1794,9 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                           </label>
                           <input
                             id="checkout-customer-phone"
-                            type="text"
+                            type="tel"
                             required
+                            placeholder="+244 9XX XXX XXX"
                             value={customerPhone}
                             onChange={(e) => setCustomerPhone(e.target.value)}
                             className="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg text-stone-900"
@@ -1801,8 +1813,9 @@ export const CheckoutDrawer: React.FC<CheckoutDrawerProps> = ({
                         </label>
                         <input
                           id="checkout-customer-phone"
-                          type="text"
+                          type="tel"
                           required
+                          placeholder="+244 9XX XXX XXX"
                           value={customerPhone}
                           onChange={(e) => setCustomerPhone(e.target.value)}
                           className="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg text-stone-900"

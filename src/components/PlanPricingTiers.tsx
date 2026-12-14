@@ -7,6 +7,7 @@ import {
   resolvePaymentPeriodConfig,
   type EnrollmentRegimeType,
   type PaymentPeriodicityId,
+  type PromotionCampaignOption,
 } from '../utils/academyLogic';
 import { TUITION_PACKAGES } from '../data/seedData';
 import type { AcquisitionPackageType } from './PlanAcquisitionModal';
@@ -25,6 +26,9 @@ interface PlanPricingTiersProps {
     juvenis: number;
     adultos: number;
   };
+  activeCampaign?: PromotionCampaignOption | null;
+  onClearCampaign?: () => void;
+  selectedPracticeName?: string | null;
   onSelectTier: (tierId: AcquisitionPackageType) => void;
 }
 
@@ -53,11 +57,19 @@ export const PlanPricingTiers: React.FC<PlanPricingTiersProps> = ({
   enrollmentRegime,
   onChangeEnrollmentRegime,
   countsByAge,
+  activeCampaign = null,
+  onClearCampaign,
+  selectedPracticeName = null,
   onSelectTier,
 }) => {
   const periodCfg = resolvePaymentPeriodConfig(paymentPeriodId);
   const isNewStudent = enrollmentRegime === 'primeira_matricula';
+  const isAnnualRenewal = enrollmentRegime === 'renovacao_anual';
   const newStudentFeesTotal = ENROLLMENT_FEE_KWANZA + ANNUAL_INSURANCE_FEE_KWANZA;
+  const campaignDiscountPercent =
+    activeCampaign && activeCampaign.discountPercent > 0
+      ? activeCampaign.discountPercent
+      : 0;
 
   const simplesBase =
     TUITION_PACKAGES.find((p) => p.id === 'simples')?.basePriceKwanza ?? 25000;
@@ -91,7 +103,7 @@ export const PlanPricingTiers: React.FC<PlanPricingTiersProps> = ({
       monthlyBase: simplesBase,
       footnote:
         selectedAge === 'criancas'
-          ? 'Capoeira Kids 25 000 Kz · Ballet Infantil 30 000 Kz/mês'
+          ? 'Capoeira Kids 25 000 AKZ · Ballet Infantil 30 000 AKZ/mês'
           : undefined,
       features: [
         `1 prática à escolha (${ageLabel})`,
@@ -218,19 +230,53 @@ export const PlanPricingTiers: React.FC<PlanPricingTiersProps> = ({
             );
           })}
         </div>
+        {/* Banner discreto quando há campanha ativa ou modalidade pré-selecionada */}
+        {(campaignDiscountPercent > 0 || selectedPracticeName) && (
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-stone-700 pt-1">
+            {campaignDiscountPercent > 0 && activeCampaign && (
+              <div className="inline-flex items-center gap-2 text-emerald-800 font-semibold">
+                <span>
+                  Campanha ativa: {activeCampaign.name} (-{campaignDiscountPercent}%
+                  {activeCampaign.promoCode ? ` · Código ${activeCampaign.promoCode}` : ''})
+                </span>
+                {onClearCampaign && (
+                  <button
+                    type="button"
+                    onClick={onClearCampaign}
+                    className="text-stone-500 hover:text-stone-900 underline underline-offset-2 font-medium"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
+            )}
+            {selectedPracticeName && (
+              <span className="text-stone-600">
+                Modalidade pré-selecionada:{' '}
+                <strong className="text-stone-900">{selectedPracticeName}</strong>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 3 Cartões Lado a Lado: Simples · Duplo (Recomendado) · Livre Trânsito */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch pt-2">
         {tiers.map((tier) => {
+          const periodDiscountedMonthly =
+            tier.monthlyBase * (1 - periodCfg.discountPercent / 100);
           const discountedMonthly = Math.round(
-            tier.monthlyBase * (1 - periodCfg.discountPercent / 100)
+            periodDiscountedMonthly * (1 - campaignDiscountPercent / 100)
           );
           const periodTotal = discountedMonthly * periodCfg.monthsCount;
           const grossPeriodTotal = tier.monthlyBase * periodCfg.monthsCount;
           const periodSavings = Math.max(0, grossPeriodTotal - periodTotal);
-          const totalWithOptionalFees =
-            periodTotal + (isNewStudent ? newStudentFeesTotal : 0);
+          const applicableFees = isNewStudent
+            ? newStudentFeesTotal
+            : isAnnualRenewal
+            ? ANNUAL_INSURANCE_FEE_KWANZA
+            : 0;
+          const totalWithOptionalFees = periodTotal + applicableFees;
 
           return (
             <article
@@ -262,24 +308,32 @@ export const PlanPricingTiers: React.FC<PlanPricingTiersProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-baseline gap-1.5 flex-wrap">
                     <span className="text-3xl sm:text-[34px] font-display font-bold text-stone-900 tracking-tight tabular-nums">
-                      {formatKwanza(periodTotal).replace(' AKZ', ' Kz')}
+                      {formatKwanza(periodTotal)}
                     </span>
                     <span className="text-xs font-medium text-stone-500">
                       {periodUnitSuffix}
                     </span>
+                    {periodSavings > 0 && (
+                      <span className="text-xs text-stone-400 line-through tabular-nums ml-1">
+                        {formatKwanza(grossPeriodTotal)}
+                      </span>
+                    )}
                   </div>
 
-                  {paymentPeriodId !== 'mensal' ? (
+                  {paymentPeriodId !== 'mensal' || campaignDiscountPercent > 0 ? (
                     <p className="text-xs text-emerald-700 font-medium tabular-nums">
-                      Equivale a {formatKwanza(discountedMonthly).replace(' AKZ', ' Kz')}/mês · Poupa{' '}
-                      {formatKwanza(periodSavings).replace(' AKZ', ' Kz')}
+                      {paymentPeriodId !== 'mensal'
+                        ? `Equivale a ${formatKwanza(discountedMonthly)}/mês · Poupa ${formatKwanza(periodSavings)}`
+                        : `Campanha -${campaignDiscountPercent}% aplicada · Poupa ${formatKwanza(periodSavings)}/mês`}
                     </p>
-                  ) : tier.footnote ? (
-                    <p className="text-[11px] text-stone-500">{tier.footnote}</p>
                   ) : (
                     <p className="text-[11px] text-stone-500">
                       Sem fidelização · Pagamento mensal
                     </p>
+                  )}
+
+                  {tier.footnote && (
+                    <p className="text-[11px] text-stone-500">{tier.footnote}</p>
                   )}
                 </div>
 
@@ -301,8 +355,10 @@ export const PlanPricingTiers: React.FC<PlanPricingTiersProps> = ({
                     </span>
                     <span className="block text-[11px] text-stone-500 mt-0.5 tabular-nums">
                       {isNewStudent
-                        ? `Total inicial com taxas: ${formatKwanza(totalWithOptionalFees).replace(' AKZ', ' Kz')}`
-                        : `Opcional para novos alunos (+${formatKwanza(newStudentFeesTotal).replace(' AKZ', ' Kz')})`}
+                        ? `Total inicial com taxas: ${formatKwanza(totalWithOptionalFees)}`
+                        : isAnnualRenewal
+                        ? `Renovação anual ativa (+${formatKwanza(ANNUAL_INSURANCE_FEE_KWANZA)} seguro anual · Total: ${formatKwanza(totalWithOptionalFees)})`
+                        : `Opcional para novos alunos (+${formatKwanza(newStudentFeesTotal)})`}
                     </span>
                   </span>
                 </label>

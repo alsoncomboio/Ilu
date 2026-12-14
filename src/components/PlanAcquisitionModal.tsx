@@ -10,6 +10,7 @@ import {
   type EnrollmentRegimeType,
   type PaymentPeriodicityId,
   type ProductItem,
+  type PromotionCampaignOption,
 } from '../utils/academyLogic';
 import {
   TUITION_PACKAGES,
@@ -25,6 +26,7 @@ interface PlanAcquisitionModalProps {
   schedule: ScheduledClassItem[];
   enrollmentRegime: EnrollmentRegimeType;
   paymentPeriodId: PaymentPeriodicityId;
+  activeCampaign?: PromotionCampaignOption | null;
   onChangeEnrollmentRegime?: (regime: EnrollmentRegimeType) => void;
   onChangePaymentPeriodId?: (periodId: PaymentPeriodicityId) => void;
   onClose: () => void;
@@ -78,6 +80,7 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
   schedule,
   enrollmentRegime,
   paymentPeriodId,
+  activeCampaign = null,
   onChangeEnrollmentRegime,
   onChangePaymentPeriodId,
   onClose,
@@ -188,13 +191,25 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
   const duploPkg = TUITION_PACKAGES.find((p) => p.id === 'duplo');
   const livrePkg = TUITION_PACKAGES.find((p) => p.id === 'livre');
 
-  const monthlyBasePrice = useMemo(() => {
+  const campaignDiscountPercent =
+    isRegularClassPlan && activeCampaign && activeCampaign.discountPercent > 0
+      ? activeCampaign.discountPercent
+      : 0;
+
+  const baseUnpromotedMonthlyPrice = useMemo(() => {
     if (!activePrimaryPlan) return 0;
     if (!isRegularClassPlan) return activePrimaryPlan.priceKwanza;
     if (packageType === 'duplo') return duploPkg?.basePriceKwanza ?? 40000;
     if (packageType === 'livre') return livrePkg?.basePriceKwanza ?? 50000;
     return activePrimaryPlan.priceKwanza;
   }, [activePrimaryPlan, isRegularClassPlan, packageType, duploPkg, livrePkg]);
+
+  const monthlyBasePrice = useMemo(() => {
+    if (campaignDiscountPercent <= 0) return baseUnpromotedMonthlyPrice;
+    return Math.round(
+      baseUnpromotedMonthlyPrice * (1 - campaignDiscountPercent / 100)
+    );
+  }, [baseUnpromotedMonthlyPrice, campaignDiscountPercent]);
 
   const previewCartItem: CartItem | null = useMemo(() => {
     if (!activePrimaryPlan) return null;
@@ -260,12 +275,17 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
       ? `${chosenCohort.turmaLabel} (${chosenCohort.dayOfWeek} · ${chosenCohort.timeRange})`
       : turmaResolution?.scheduleSummaryLabel || 'Horário regular';
 
+    const campaignTag =
+      campaignDiscountPercent > 0 && activeCampaign
+        ? ` [Campanha -${campaignDiscountPercent}%]`
+        : '';
+
     if (packageType === 'duplo' && secondaryPlan) {
       return {
         product: {
           ...activePrimaryPlan,
-          id: `duplo_${activePrimaryPlan.id}_${secondaryPlan.id}`,
-          name: `Pacote Duplo — ${activePrimaryPlan.name} + ${secondaryPlan.name}`,
+          id: `duplo_${activePrimaryPlan.id}_${secondaryPlan.id}${campaignDiscountPercent > 0 ? `_camp_${activeCampaign?.id}` : ''}`,
+          name: `Pacote Duplo — ${activePrimaryPlan.name} + ${secondaryPlan.name}${campaignTag}`,
           priceKwanza: monthlyBasePrice,
           description: `${activePrimaryPlan.name} (${scheduleLabel}) + ${secondaryPlan.name}`,
         },
@@ -277,8 +297,8 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
       return {
         product: {
           ...activePrimaryPlan,
-          id: `livre_${activePrimaryPlan.id}`,
-          name: `Pacote Livre Trânsito (Ref. ${activePrimaryPlan.name})`,
+          id: `livre_${activePrimaryPlan.id}${campaignDiscountPercent > 0 ? `_camp_${activeCampaign?.id}` : ''}`,
+          name: `Pacote Livre Trânsito (Ref. ${activePrimaryPlan.name})${campaignTag}`,
           priceKwanza: monthlyBasePrice,
           description: `Acesso livre às práticas semanais · Referência: ${activePrimaryPlan.name} (${scheduleLabel})`,
         },
@@ -289,7 +309,11 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
     return {
       product: {
         ...activePrimaryPlan,
-        name: `${activePrimaryPlan.name} — ${scheduleLabel}`,
+        id:
+          campaignDiscountPercent > 0
+            ? `${activePrimaryPlan.id}_camp_${activeCampaign?.id}`
+            : activePrimaryPlan.id,
+        name: `${activePrimaryPlan.name} — ${scheduleLabel}${campaignTag}`,
         priceKwanza: monthlyBasePrice,
       },
       selectedCord: chosenCohort?.turmaLabel,
@@ -371,6 +395,12 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
                   },
                 ].map((opt) => {
                   const isActive = packageType === opt.id;
+                  const displayPrice =
+                    campaignDiscountPercent > 0
+                      ? Math.round(
+                          opt.price * (1 - campaignDiscountPercent / 100)
+                        )
+                      : opt.price;
                   return (
                     <button
                       key={opt.id}
@@ -391,7 +421,7 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
                         )}
                       </div>
                       <p className="text-sm font-mono font-bold tabular-nums">
-                        {formatKwanza(opt.price)}
+                        {formatKwanza(displayPrice)}
                         <span
                           className={`text-[11px] font-sans font-normal ${
                             isActive ? 'text-stone-300' : 'text-stone-500'
@@ -613,6 +643,17 @@ export const PlanAcquisitionModal: React.FC<PlanAcquisitionModalProps> = ({
                 {formatKwanza(breakdown.itemsSubtotalKwanza)}
               </span>
             </div>
+
+            {campaignDiscountPercent > 0 && activeCampaign && (
+              <div className="flex items-center justify-between text-xs text-emerald-700 font-medium">
+                <span>
+                  Campanha {activeCampaign.name} (-{campaignDiscountPercent}%)
+                </span>
+                <span className="font-mono font-semibold tabular-nums">
+                  Aplicada na mensalidade
+                </span>
+              </div>
+            )}
 
             {breakdown.scheduledSavingsKwanza > 0 && (
               <div className="flex items-center justify-between text-xs text-emerald-700">

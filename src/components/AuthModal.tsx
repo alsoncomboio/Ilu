@@ -77,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [phone, setPhone] = useState('+244 923 410 882');
+  const [phone, setPhone] = useState('');
   const [modality, setModality] = useState<string>(ALLOWED_MODALITIES[0]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [acceptedDataPolicy, setAcceptedDataPolicy] = useState(false);
@@ -101,7 +101,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [orgResponsibleRole, setOrgResponsibleRole] = useState(
     'Direção de Recursos Humanos / Coordenação'
   );
-  const [orgPhone, setOrgPhone] = useState('+244 923 000 000');
+  const [orgPhone, setOrgPhone] = useState('');
   const [orgEmail, setOrgEmail] = useState('');
   const [orgPassword, setOrgPassword] = useState('');
 
@@ -244,7 +244,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       mode: mode === 'logon' ? 'logon' : 'login',
       handleOrEmail: socialIdentifier.trim() || undefined,
       displayName: displayName.trim() || undefined,
-      phone: phone.trim() || '+244 923 410 882',
+      phone: phone.trim() || undefined,
       legalConsents,
     });
   };
@@ -316,7 +316,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       uid: `usr_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
       email: cleanEmail,
       displayName: resolvedName,
-      phone: phone.trim() || '+244 923 410 882',
+      phone: phone.trim(),
       role,
       studentId,
       isEnrolled: mode === 'login',
@@ -1154,8 +1154,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </label>
                       <input
                         id="auth-phone-input"
-                        type="text"
+                        type="tel"
                         required
+                        placeholder="+244 9XX XXX XXX"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         className="w-full px-3 py-2 text-sm bg-stone-50 border border-stone-300 rounded-lg text-stone-900 focus:outline-none focus:border-amber-700"

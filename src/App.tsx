@@ -310,6 +310,15 @@ export default function App() {
               if (item.name === 'Kizoma' || item.name === 'Kizoma / Kizomba') {
                 refreshed.name = 'Kizomba';
               }
+              if (
+                item.name === 'Dança Contemporânea (Noite)' ||
+                item.name === 'Flexibilidade & Mobilidade Turma 1' ||
+                item.name === 'K-Pop (Teens) Turma 1' ||
+                item.name === 'Hip-hop teens' ||
+                item.name === 'High Heels Dance (Turma 1)'
+              ) {
+                refreshed.name = seedMatch.name;
+              }
               return refreshed;
             }
             if (
@@ -388,15 +397,22 @@ export default function App() {
           const seedCampById = new Map(PROMOTION_CAMPAIGNS.map((c) => [c.id, c]));
           return parsed.map((camp) => {
             const seedCamp = seedCampById.get(camp.id);
+            let nextCamp = camp;
             if (
               seedCamp &&
-              camp.imageUrl &&
-              (camp.imageUrl.includes('hero_capoeira_danca') ||
-                camp.imageUrl.includes('product_abada_uniforme'))
+              camp.name === 'Efeméredes (dança, capoeira artes)'
             ) {
-              return { ...camp, imageUrl: seedCamp.imageUrl };
+              nextCamp = { ...nextCamp, name: seedCamp.name };
             }
-            return camp;
+            if (
+              seedCamp &&
+              nextCamp.imageUrl &&
+              (nextCamp.imageUrl.includes('hero_capoeira_danca') ||
+                nextCamp.imageUrl.includes('product_abada_uniforme'))
+            ) {
+              nextCamp = { ...nextCamp, imageUrl: seedCamp.imageUrl };
+            }
+            return nextCamp;
           });
         }
       }
